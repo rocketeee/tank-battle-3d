@@ -2,15 +2,12 @@ import * as THREE from 'three';
 import { BiomeId } from './UIContract';
 import { AssetManager, EnvModelKey, createContactShadow, disposeInstance, setRigHitFlash } from './AssetManager';
 import { clamp, rand } from './util';
+import { STAGE_COMBAT, type WaveDef } from './waveTable';
+
+export type { WaveDef };
 
 export const ARENA_RADIUS = 30;
 export const PLAY_BOUNDS = 27.2;
-
-export interface WaveDef {
-  scouts: number;
-  heavies: number;
-  snipers: number;
-}
 
 export type CoverKind =
   | 'wall_brick'
@@ -128,7 +125,7 @@ export const LEVELS: LevelConfig[] = [
     biome: 'meadow',
     bossName: '铁甲上尉',
     bossLevel: 0,
-    hpScale: 1.0,
+    hpScale: STAGE_COMBAT[0].hpScale,
     skyTop: 0x3b9eff,
     skyMid: 0x7fd2ff,
     skyBottom: 0xdff5ff,
@@ -144,10 +141,7 @@ export const LEVELS: LevelConfig[] = [
     rimIntensity: 0.55,
     rimWallColor: 0x8d7b68,
     apronTint: 0x4b8f38,
-    waves: [
-      { scouts: 3, heavies: 1, snipers: 0 },
-      { scouts: 3, heavies: 2, snipers: 0 },
-    ],
+    waves: STAGE_COMBAT[0].waves,
     layout: [
       // 4 tactical L-shaped brick fortifications
       { kind: 'wall_brick', x: -8, z: -8 },
@@ -186,7 +180,7 @@ export const LEVELS: LevelConfig[] = [
     biome: 'desert',
     bossName: '沙暴领主',
     bossLevel: 1,
-    hpScale: 1.25,
+    hpScale: STAGE_COMBAT[1].hpScale,
     skyTop: 0x3b8ce8,
     skyMid: 0xf4bd6e,
     skyBottom: 0xffe8b8,
@@ -202,10 +196,7 @@ export const LEVELS: LevelConfig[] = [
     rimIntensity: 0.6,
     rimWallColor: 0xb67d47,
     apronTint: 0xc89552,
-    waves: [
-      { scouts: 3, heavies: 1, snipers: 1 },
-      { scouts: 2, heavies: 2, snipers: 2 },
-    ],
+    waves: STAGE_COMBAT[1].waves,
     layout: [
       // Central canyon corridor
       { kind: 'bunker_corner', x: -6, z: -4 },
@@ -244,7 +235,7 @@ export const LEVELS: LevelConfig[] = [
     biome: 'snow',
     bossName: '冰霜巨兽',
     bossLevel: 2,
-    hpScale: 1.5,
+    hpScale: STAGE_COMBAT[2].hpScale,
     skyTop: 0x4b8fe2,
     skyMid: 0xa4d7f7,
     skyBottom: 0xeaf7ff,
@@ -260,11 +251,7 @@ export const LEVELS: LevelConfig[] = [
     rimIntensity: 0.65,
     rimWallColor: 0x7d98b0,
     apronTint: 0x9fc2d8,
-    waves: [
-      { scouts: 2, heavies: 3, snipers: 0 },
-      { scouts: 2, heavies: 2, snipers: 2 },
-      { scouts: 3, heavies: 2, snipers: 2 },
-    ],
+    waves: STAGE_COMBAT[2].waves,
     layout: [
       // Symmetrical fortress steel bastions (ricochet play!)
       { kind: 'bunker_corner', x: -9, z: -9 },
@@ -304,7 +291,7 @@ export const LEVELS: LevelConfig[] = [
     biome: 'volcano',
     bossName: '熔岩统帅',
     bossLevel: 3,
-    hpScale: 1.75,
+    hpScale: STAGE_COMBAT[3].hpScale,
     skyTop: 0x2a183b,
     skyMid: 0x8f332c,
     skyBottom: 0xf08c42,
@@ -320,11 +307,7 @@ export const LEVELS: LevelConfig[] = [
     rimIntensity: 0.75,
     rimWallColor: 0x4c4654,
     apronTint: 0x2e262e,
-    waves: [
-      { scouts: 3, heavies: 2, snipers: 2 },
-      { scouts: 2, heavies: 3, snipers: 2 },
-      { scouts: 3, heavies: 3, snipers: 2 },
-    ],
+    waves: STAGE_COMBAT[3].waves,
     layout: [
       // Armored kill-box lanes
       { kind: 'wall_steel', x: -7, z: -6 },
@@ -364,7 +347,7 @@ export const LEVELS: LevelConfig[] = [
     biome: 'volcano',
     bossName: '终极无畏舰',
     bossLevel: 4,
-    hpScale: 2.0,
+    hpScale: STAGE_COMBAT[4].hpScale,
     skyTop: 0x1b1230,
     skyMid: 0x6f2238,
     skyBottom: 0xff7b3b,
@@ -380,7 +363,7 @@ export const LEVELS: LevelConfig[] = [
     rimIntensity: 0.75,
     rimWallColor: 0x463d52,
     apronTint: 0x261d29,
-    waves: [{ scouts: 3, heavies: 2, snipers: 2 }],
+    waves: STAGE_COMBAT[4].waves,
     layout: [
       // 4 massive outer bastion pillars giving clean cover against boss barrages
       { kind: 'bunker_corner', x: -11, z: -10 },

@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/campaignBalance.test.ts",
     "cap:sync": "cap sync android",
     "android:build": "npm run build && cap sync android"
   },
