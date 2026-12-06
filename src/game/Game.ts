@@ -16,6 +16,7 @@ import {
   GrokTacticalRadio,
   TacticalEvent,
   WaveMutator,
+  bossEncounterWave,
   getWaveMutator,
 } from './GrokTactics';
 import { AssetManager } from './AssetManager';
@@ -434,7 +435,7 @@ export class Game {
       this.scene,
       this.assets,
       kind,
-      hpScale,
+      hpScale * this.currentMutator.enemyHpMul,
       this.currentMutator.enemySpeedMul,
       this.currentMutator.enemyFireRateMul,
     );
@@ -446,7 +447,7 @@ export class Game {
 
   private spawnBoss() {
     const cfg = LEVELS[this.levelIndex];
-    this.currentMutator = getWaveMutator(this.levelIndex, cfg.waves.length + 1);
+    this.currentMutator = getWaveMutator(this.levelIndex, bossEncounterWave(cfg.waves.length));
     this.spawnsPending = false;
     this.boss = new Boss(this.scene, this.assets, cfg.bossLevel, cfg.bossName, {
       enemySpeedMul: this.currentMutator.enemySpeedMul,

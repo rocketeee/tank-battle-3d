@@ -13,6 +13,8 @@ export interface WaveMutator {
   descriptionZh: string;
   enemySpeedMul: number;
   enemyFireRateMul: number;
+  /** Multiplier on spawned trash HP. 1 leaves the stage hpScale unchanged. */
+  enemyHpMul: number;
   scoreMul: number;
   dropBonus: number;
   bossEnrageThreshold: number;
@@ -49,81 +51,94 @@ function intensity(wave: number): number {
   return 1 + Math.max(0, wave - 1) * 0.07;
 }
 
+/**
+ * Boss fights use the last real trash wave's mutator.
+ * Passing waves.length + 1 used to invent a phantom wave and inflate intensity.
+ */
+export function bossEncounterWave(trashWaveCount: number): number {
+  return Math.max(1, Math.floor(trashWaveCount));
+}
+
 export function getWaveMutator(stageIndex: number, wave: number): WaveMutator {
   const stage = clampStage(stageIndex);
   const w = Math.max(1, Math.floor(wave));
   const i = intensity(w);
 
   switch (stage) {
-    case 0: // meadow
+    case 0: // meadow — fast flankers, soft guns, late boss enrage
       return {
         id: `meadow-ambush-${w}`,
         badge: '🌿',
         titleZh: '草原伏击',
         titleEn: 'Grassland Ambush',
-        descriptionZh: `侦察兵高速侧翼突击，火力略弱。适合快速清场。波次 ${w}`,
-        enemySpeedMul: 1.28 * i,
-        enemyFireRateMul: 0.82,
+        descriptionZh: `侦察兵高速侧翼突击，火力略弱。适合熟悉走位。波次 ${w}`,
+        enemySpeedMul: 1.18 * i,
+        enemyFireRateMul: 0.9,
+        enemyHpMul: 1,
         scoreMul: 1.12 + w * 0.015,
-        dropBonus: 0.18,
-        bossEnrageThreshold: 0.58,
+        dropBonus: 0.16,
+        bossEnrageThreshold: 0.46,
         calloutZh: '草原伏击启动！侦察兵加速包抄，注意侧翼机动！'
       };
-    case 1: // desert
+    case 1: // desert — hotter guns, but no longer a bullet hose
       return {
         id: `desert-heatwave-${w}`,
         badge: '☀️',
         titleZh: '沙漠热浪',
         titleEn: 'Desert Heatwave',
-        descriptionZh: `高温削弱机动，敌人射速飙升。优先处理重型目标。波次 ${w}`,
-        enemySpeedMul: 0.78,
-        enemyFireRateMul: 1.45 * i,
+        descriptionZh: `高温抬升射速，机动下降。先处理狙击与重装。波次 ${w}`,
+        enemySpeedMul: 0.92,
+        enemyFireRateMul: 1.14,
+        enemyHpMul: 1,
         scoreMul: 1.22 + w * 0.02,
         dropBonus: 0.12,
-        bossEnrageThreshold: 0.48,
-        calloutZh: '沙漠热浪来袭！敌人射速暴增，保持移动！'
+        bossEnrageThreshold: 0.52,
+        calloutZh: '沙漠热浪来袭！射速提升，别停在狙击线上！'
       };
-    case 2: // snow
+    case 2: // frost — slower and actually armored; fire stays honest
       return {
         id: `frost-armor-${w}`,
         badge: '❄️',
         titleZh: '霜甲护体',
         titleEn: 'Frost Armor',
-        descriptionZh: `冰霜减缓敌方移动与射速，但生存力更强。耐心输出。波次 ${w}`,
-        enemySpeedMul: 0.72,
-        enemyFireRateMul: 0.75,
+        descriptionZh: `霜甲拖慢敌军并提高生命，火力不减。集火拆掉重装。波次 ${w}`,
+        enemySpeedMul: 0.88,
+        enemyFireRateMul: 1.14,
+        enemyHpMul: 1.14,
         scoreMul: 1.18 + w * 0.018,
-        dropBonus: 0.16,
-        bossEnrageThreshold: 0.65,
-        calloutZh: '霜甲激活！敌人行动迟缓，但更难击破！'
+        dropBonus: 0.14,
+        bossEnrageThreshold: 0.56,
+        calloutZh: '霜甲激活！敌人更慢更厚，集火拆甲！'
       };
-    case 3: // volcano
+    case 3: // iron citadel — faster cadence, sustain no longer the driest
       return {
         id: `iron-ricochet-${w}`,
         badge: '🔥',
         titleZh: '铁弹跳射',
         titleEn: 'Iron Ricochet',
-        descriptionZh: `熔岩环境强化弹道，高分奖励。注意连锁爆炸。波次 ${w}`,
-        enemySpeedMul: 1.12 * i,
-        enemyFireRateMul: 1.15,
+        descriptionZh: `熔岩环境强化弹道与机动。注意跳弹和红桶连锁。波次 ${w}`,
+        enemySpeedMul: 1.06 * i,
+        enemyFireRateMul: 1.16,
+        enemyHpMul: 1,
         scoreMul: 1.35 + w * 0.025,
-        dropBonus: 0.08,
-        bossEnrageThreshold: 0.42,
+        dropBonus: 0.14,
+        bossEnrageThreshold: 0.62,
         calloutZh: '铁弹跳射开启！弹道更狠，红桶连锁机会大增！'
       };
-    default: // stage 4 final / boss overdrive
+    default: // stage 4 — peak pressure, boss enrages early in the HP bar
       return {
         id: `boss-overdrive-${w}`,
         badge: '💀',
         titleZh: 'Boss超载',
         titleEn: 'Boss Overdrive',
-        descriptionZh: `最终阶段全面强化。Dreadnought更早狂暴，奖励丰厚。波次 ${w}`,
-        enemySpeedMul: 1.18 * i,
-        enemyFireRateMul: 1.28 * i,
+        descriptionZh: `最终阶段全面加压，Dreadnought更早狂暴。稳住走位再输出。波次 ${w}`,
+        enemySpeedMul: 1.1 * i,
+        enemyFireRateMul: 1.26,
+        enemyHpMul: 1,
         scoreMul: 1.5 + w * 0.03,
-        dropBonus: 0.22,
-        bossEnrageThreshold: 0.35,
-        calloutZh: 'Boss超载启动！Dreadnought即将狂暴，全力输出！'
+        dropBonus: 0.16,
+        bossEnrageThreshold: 0.7,
+        calloutZh: 'Boss超载启动！Dreadnought提前狂暴，拉开距离输出！'
       };
   }
 }
