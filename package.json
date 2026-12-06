@@ -1,6 +1,6 @@
 {
   "name": "tank-battle-3d",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "萌坦大战 (Tank Battle 3D) — Stylized Cartoon 3D Tank Battle Game (Three.js + Blender GLB + Capacitor Android)",
   "type": "module",
   "scripts": {

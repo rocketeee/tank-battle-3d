@@ -37,6 +37,7 @@ export class HUD implements GameHUD {
   // Top-center stage / mutator / boss
   private stageBiomeIco: HTMLElement;
   private stageTitleEl: HTMLElement;
+  private stageShortEl: HTMLElement;
   private waveBadgeEl: HTMLElement;
   private enemiesLeftEl: HTMLElement;
   private mutatorPillEl: HTMLElement;
@@ -168,6 +169,7 @@ export class HUD implements GameHUD {
     // Top-center stage + mutator + boss
     this.stageBiomeIco = wrapper.querySelector('.stage-biome-ico')!;
     this.stageTitleEl = wrapper.querySelector('.stage-title')!;
+    this.stageShortEl = wrapper.querySelector('.stage-short')!;
     this.waveBadgeEl = wrapper.querySelector('.wave-badge')!;
     this.enemiesLeftEl = wrapper.querySelector('.enemies-left')!;
     this.mutatorPillEl = wrapper.querySelector('.mutator-pill')!;
@@ -559,16 +561,18 @@ export class HUD implements GameHUD {
     if (pillKey !== this.lastStagePillKey) {
       this.lastStagePillKey = pillKey;
       this.stageBiomeIco.innerHTML = biomeIcon(state.biome);
-      this.stageTitleEl.textContent = `第${state.stageIndex + 1}关 · ${state.stageName}`;
+      const sNum = state.stageIndex + 1;
+      const wCur = Math.max(1, state.wave);
+      const wTot = Math.max(1, state.totalWaves);
+      this.stageTitleEl.textContent = `第${sNum}关`;
+      this.stageShortEl.textContent = `${sNum}-${isBoss ? 'BOSS' : `${wCur}/${wTot}`}`;
       this.waveBadgeEl.classList.toggle('boss-wave', isBoss);
-      this.waveBadgeEl.textContent = isBoss
-        ? 'BOSS 战!'
-        : `第 ${Math.max(1, state.wave)}/${Math.max(1, state.totalWaves)} 波`;
+      this.waveBadgeEl.textContent = isBoss ? 'BOSS' : `${wCur}/${wTot}波`;
       this.enemiesLeftEl.textContent = isBoss
-        ? '首领登场'
+        ? '首领'
         : state.enemiesLeft > 0
-          ? `剩余 ${state.enemiesLeft}`
-          : '准备中';
+          ? `剩${state.enemiesLeft}`
+          : '备战';
     }
 
     // Grok Tactical Wave Mutator pill
@@ -604,11 +608,13 @@ export class HUD implements GameHUD {
       if (bKey !== this.lastBossKey) {
         this.lastBossKey = bKey;
         this.bossNameEl.textContent = state.boss.name;
-        this.bossPhaseEl.textContent = state.boss.phase && state.boss.phase > 1 ? `PHASE ${state.boss.phase}` : '';
+        const p2 = Boolean(state.boss.phase && state.boss.phase > 1);
+        this.bossPhaseEl.textContent = p2 ? `P${state.boss.phase}` : '';
+        this.bossPhaseEl.classList.toggle('show', p2);
         const ratio = Math.max(0, Math.min(1, state.boss.hp / max));
         this.bossFill.style.transform = `scaleX(${ratio})`;
         this.bossTrail.style.transform = `scaleX(${ratio})`;
-        this.bossHpNum.textContent = `${hp} / ${max}`;
+        this.bossHpNum.textContent = `${hp}/${max}`;
       }
     }
   }
@@ -948,39 +954,32 @@ const TEMPLATE = `
       <div class="powerup-bar"></div>
     </div>
 
-    <!-- Top-Center: Stage/Wave Pill + Grok Mutator Pill + Boss HP Bar -->
+    <!-- Top-Center: Single Ultra-Slim Stage/Wave/Mutator Strip + Slim Boss Bar -->
     <div class="hud-top-center">
       <div class="stage-pill">
         <span class="svg-ico stage-biome-ico">${biomeIcon('meadow')}</span>
-        <span class="stage-title">第1关 · 青草训练营</span>
-        <span class="wave-badge">第 1/3 波</span>
-        <span class="enemies-left">准备中</span>
-      </div>
-
-      <div class="mutator-pill" title="">
-        <span class="mutator-grok-tag">GROK</span>
-        <span class="mutator-badge">⚡</span>
-        <span class="mutator-title">突击加速</span>
-        <span class="mutator-mul">×1.2</span>
+        <span class="stage-title">第1关</span>
+        <span class="stage-short">1-1/2</span>
+        <span class="wave-badge">1/2波</span>
+        <span class="enemies-left">备战</span>
+        <span class="mutator-pill" title="">
+          <span class="strip-sep">|</span>
+          <span class="mutator-grok-tag">GROK</span>
+          <span class="mutator-badge">⚡</span>
+          <span class="mutator-title">突击加速</span>
+          <span class="mutator-mul">×1.2</span>
+        </span>
       </div>
 
       <div class="boss-bar-wrap">
-        <div class="boss-emblem"><span class="svg-ico">${ICONS.skullCrown}</span></div>
-        <div class="boss-bar-body">
-          <div class="boss-header">
-            <div class="boss-title">
-              <span class="boss-tag">BOSS</span>
-              <span class="boss-name-txt">钢铁霸王</span>
-            </div>
-            <span class="boss-phase"></span>
-          </div>
-          <div class="boss-track">
-            <div class="boss-fill-trail"></div>
-            <div class="boss-fill"></div>
-            <div class="hp-segments"></div>
-            <div class="boss-hp-num">0 / 0</div>
-          </div>
+        <span class="svg-ico boss-emblem-ico">${ICONS.skullCrown}</span>
+        <span class="boss-name-txt">钢铁霸王</span>
+        <span class="boss-phase"></span>
+        <div class="boss-track">
+          <div class="boss-fill-trail"></div>
+          <div class="boss-fill"></div>
         </div>
+        <span class="boss-hp-num">0/0</span>
       </div>
     </div>
 
@@ -1104,7 +1103,7 @@ const TEMPLATE = `
     <div class="menu-top-group">
       <div class="menu-topbar">
         <div class="menu-badges">
-          <span class="version-pill">v2.1 卡通3D</span>
+          <span class="version-pill">v2.2 卡通3D</span>
           <span class="total-stars-pill">
             <span class="svg-ico">${starSvg(true)}</span>
             <span class="menu-stars-val">0 / 15</span>
