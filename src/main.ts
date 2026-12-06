@@ -3,26 +3,30 @@ import { Game } from './game/Game';
 
 const app = document.getElementById('app')!;
 
-// loading screen while modules init
 const loading = document.createElement('div');
 loading.className = 'loading';
-loading.innerHTML = '<div class="spin"></div><div>正在加载战场……</div>';
+loading.innerHTML =
+  '<div class="spin"></div><div class="load-label">正在装配 3D 卡通战车与战场……</div><div class="load-pct" style="font-weight:800;opacity:.85;font-size:14px">0%</div>';
 app.appendChild(loading);
+const pctEl = loading.querySelector('.load-pct') as HTMLElement;
 
-function boot() {
+async function boot() {
   try {
-    new Game(app);
+    const game = new Game(app);
+    (window as unknown as { __tankGame?: Game }).__tankGame = game;
+    await game.init((ratio) => {
+      if (pctEl) pctEl.textContent = `${Math.round(ratio * 100)}%`;
+    });
   } catch (err) {
-    loading.innerHTML = `<div style="color:#ff8a8a;max-width:80%;text-align:center">加载失败:<br/>${(err as Error).message}</div>`;
+    loading.innerHTML = `<div style="color:#ff8a8a;max-width:82%;text-align:center">加载失败:<br/>${(err as Error).message}</div>`;
     console.error(err);
     return;
   }
   loading.remove();
 }
 
-// give the browser one frame to paint the loader
-requestAnimationFrame(() => requestAnimationFrame(boot));
+requestAnimationFrame(() => requestAnimationFrame(() => void boot()));
 
-// prevent context menu / pinch zoom on mobile
+// Prevent context menu / iOS pinch zoom during intense mobile play
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('gesturestart', (e) => e.preventDefault());

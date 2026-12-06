@@ -1,7 +1,7 @@
 {
   "name": "tank-battle-3d",
-  "version": "1.0.0",
-  "description": "Q版 3D 坦克大战 — mobile chibi tank battle game (Three.js + Capacitor)",
+  "version": "2.0.0",
+  "description": "萌坦大战 (Tank Battle 3D) — Stylized Cartoon 3D Tank Battle Game (Three.js + Blender GLB + Capacitor Android)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,6 +26,9 @@
     "vite": "^5.4.2"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
     "three": "^0.160.1"
   }
 }

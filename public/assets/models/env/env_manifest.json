@@ -1,0 +1,216 @@
+{
+  "gridTileSize": 2.0,
+  "upAxis": "+Y",
+  "forwardAxis": "+Z",
+  "origin": "bottom-center (Y=0)",
+  "assets": {
+    "wall_brick": {
+      "file": "./assets/models/env/wall_brick.glb",
+      "category": "indestructible_cover",
+      "nodes": [
+        "wall_brick"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.0,
+        "y": 1.8,
+        "z": 2.0
+      },
+      "triangles": 2416,
+      "sizeKB": 142.7
+    },
+    "wall_steel": {
+      "file": "./assets/models/env/wall_steel.glb",
+      "category": "indestructible_cover",
+      "nodes": [
+        "wall_steel"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "triangles": 2256,
+      "sizeKB": 147.2
+    },
+    "bunker_corner": {
+      "file": "./assets/models/env/bunker_corner.glb",
+      "category": "indestructible_cover",
+      "nodes": [
+        "bunker_corner"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.2,
+        "y": 2.2,
+        "z": 2.2
+      },
+      "triangles": 2404,
+      "sizeKB": 45.9
+    },
+    "crate_wood": {
+      "file": "./assets/models/env/crate_wood.glb",
+      "category": "destructible_cover",
+      "nodes": [
+        "crate_wood"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 1.5,
+        "y": 1.5,
+        "z": 1.5
+      },
+      "triangles": 3548,
+      "sizeKB": 225.8
+    },
+    "sandbag_wall": {
+      "file": "./assets/models/env/sandbag_wall.glb",
+      "category": "destructible_cover",
+      "nodes": [
+        "sandbag_wall"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.2,
+        "y": 1.15,
+        "z": 1.1
+      },
+      "triangles": 3160,
+      "sizeKB": 148.9
+    },
+    "barrel_explosive": {
+      "file": "./assets/models/env/barrel_explosive.glb",
+      "category": "explosive_prop",
+      "nodes": [
+        "barrel_explosive"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 0.95,
+        "y": 1.35,
+        "z": 0.95
+      },
+      "triangles": 2596,
+      "sizeKB": 178.8
+    },
+    "tree_pine": {
+      "file": "./assets/models/env/tree_pine.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "tree_pine"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.4,
+        "y": 4.2,
+        "z": 2.4
+      },
+      "triangles": 1548,
+      "sizeKB": 30.0
+    },
+    "tree_palm": {
+      "file": "./assets/models/env/tree_palm.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "tree_palm"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.8,
+        "y": 4.6,
+        "z": 2.8
+      },
+      "triangles": 1884,
+      "sizeKB": 38.6
+    },
+    "rock_cluster": {
+      "file": "./assets/models/env/rock_cluster.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "rock_cluster"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 2.4,
+        "y": 1.6,
+        "z": 2.2
+      },
+      "triangles": 1396,
+      "sizeKB": 25.2
+    },
+    "tank_trap": {
+      "file": "./assets/models/env/tank_trap.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "tank_trap"
+      ],
+      "animatable": null,
+      "dimensions": {
+        "x": 1.6,
+        "y": 1.4,
+        "z": 1.6
+      },
+      "triangles": 1116,
+      "sizeKB": 78.9
+    },
+    "radar_tower": {
+      "file": "./assets/models/env/radar_tower.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "radar_base",
+        "dish"
+      ],
+      "animatable": "dish",
+      "dimensions": {
+        "x": 2.104,
+        "y": 5.2,
+        "z": 2.104
+      },
+      "triangles": 2336,
+      "sizeKB": 115.1
+    },
+    "base_flag": {
+      "file": "./assets/models/env/base_flag.glb",
+      "category": "decor_prop",
+      "nodes": [
+        "flag_pole",
+        "flag_cloth"
+      ],
+      "animatable": "flag_cloth",
+      "dimensions": {
+        "x": 1.884,
+        "y": 3.8,
+        "z": 1.07
+      },
+      "triangles": 1284,
+      "sizeKB": 39.0
+    }
+  },
+  "textures": {
+    "meadow": {
+      "file": "./assets/textures/ground_meadow.png",
+      "resolution": "512x512",
+      "seamless": true,
+      "sizeKB": 229.5
+    },
+    "desert": {
+      "file": "./assets/textures/ground_desert.png",
+      "resolution": "512x512",
+      "seamless": true,
+      "sizeKB": 185.1
+    },
+    "snow": {
+      "file": "./assets/textures/ground_snow.png",
+      "resolution": "512x512",
+      "seamless": true,
+      "sizeKB": 184.5
+    },
+    "volcano": {
+      "file": "./assets/textures/ground_volcano.png",
+      "resolution": "512x512",
+      "seamless": true,
+      "sizeKB": 178.6
+    }
+  }
+}

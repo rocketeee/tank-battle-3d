@@ -1,85 +1,106 @@
-# 萌坦大战 · Tank Battle 3D
+# 萌坦大战 · Tank Battle 3D (v2.0 Stylized Cartoon 3D Overhaul)
 
-A mobile 3D Q-version (chibi/cute) tank battle game built with **Three.js + Vite + TypeScript**, designed for touch and packaged for Android via **Capacitor** (AAB for the Google Play Store).
+A modern stylized cartoon 3D tank battle game built with **Three.js + Vite + TypeScript + Blender glTF/GLB assets**, designed for both mobile touch (Android APK via **Capacitor**) and desktop keyboard + mouse play.
 
-Everything is **procedural** — low-poly meshes, particle VFX and sound effects are all generated in code, so there are no binary game assets to ship.
+## What's New in v2.0
 
-## Gameplay
+- **Stylized Cartoon 3D Models (`public/assets/models/`)**: 23 custom Blender-built `.glb` assets with hand-painted stylized PBR textures, beveled toy-diorama silhouettes, cartoon Fresnel rim-lighting, and articulated tank rigs (independent `turret` aim, `barrel` recoil kickback, scrolling tread UVs, `muzzle` flash sockets).
+  - **5 Tank Classes**: Hero Player Tank, Enemy Scout (agile twin-autocannon flanker), Enemy Heavy (armored rusher with telegraph), Enemy Sniper (laser-sight warning beam), and Boss Dreadnought (multi-phase spread barrage, mortar circles & minion summons).
+  - **12 Environment & Interactive Props**: Brick walls, ricochet steel armor walls, corner bunkers, destructible wooden crates & sandbags (drop power-ups), chain-reaction explosive red barrels, cartoon pines/palms, rock clusters, Czech hedgehogs, rotating radar towers, and animated base flags.
+  - **4 Seamless Biome Ground Textures (`public/assets/textures/`)**: Meadow, Desert Canyon, Frost Fortress, and Volcanic Iron Citadel.
+- **First-Person Commander / Gunner Camera (`1P / 3P` Toggle)**: Switch smoothly between elevated 3rd-person tactical view and **1st-person turret gunner view** (`V` key or HUD `1P/3P` toggle button) complete with synced barrel elevation/recoil, optical reticle HUD, target-lock indicator, and reactive hit-markers.
+- **5-Stage Campaign & Upgrades**: Play through **青草训练营 (Grassland)**, **赤沙峡谷 (Desert Canyon)**, **极寒要塞 (Frost Fortress)**, **钢铁堡垒 (Iron Citadel)**, and **决战核心 (Boss Showdown)** with 3-star scoring, kill-streak combos, 4 power-ups (Heal, Rapid Fire, Energy Shield, Turbo Speed), and between-stage tank upgrades (Armor, Fire Rate, Speed, Shell Power).
+- **Cartoon Mobile UI & Twin-Stick Touch Controls**: Glossy tactile HUD, directional tactical minimap, live 3D arena title/stage-select showcase, responsive mobile landscape & portrait twin-stick controls (`env(safe-area-inset-*)`), and immersive edge-to-edge Android packaging.
 
-- **Left touch joystick** — drive the tank.
-- **Right touch drag** — aim the turret (auto-aim assist when idle; mouse-aim on desktop).
-- **💥 开炮 (Fire)** — shoot. Hitting an enemy's head deals a **critical hit** (2×, gold damage numbers).
-- **🔥 跳跃 (Jump)** — leap with a jet-flame VFX; the landing creates a shockwave that damages nearby ground enemies. Has a cooldown.
-- **3 lives.** When your HP hits zero you lose a life, then blink with **3 seconds of invincibility**.
+## Controls
 
-### Enemies
-- **小灰人** — ground gray aliens that chase and melee/shoot you.
-- **飞碟 (UFO)** — flying saucers that strafe and fire beams.
-- Every enemy has a **health bar above its head**.
+### Mobile / Android Touch
+- **Left virtual joystick** — drive the tank.
+- **Right aim stick / drag** — aim turret & auto-fire (plus dedicated chunky **FIRE** button).
+- **JUMP button** — leap with jet-flame VFX & landing shockwave.
+- **1P / 3P button** — switch between 3rd-person and 1st-person gunner camera.
 
-### Levels (3, each with a boss)
-1. **森林 Forest** — 机械统帅 (stone-golem mech boss)
-2. **沙漠 Desert** — 沙暴蝎王 (beetle/scorpion mech boss)
-3. **外星球 Alien planet** — 虚空母舰 (void mothership UFO boss)
-
-## Controls (desktop, for testing)
-- **WASD / Arrow keys** — move
-- **Mouse** — aim, **left click** — fire
-- **Space** — jump
+### Desktop
+- **WASD / Arrow keys** — move (camera-relative in 1P mode)
+- **Mouse** — aim turret (and barrel pitch in 1P), **Left Click** — fire
+- **Space** — jump shockwave
+- **V** — toggle `1P / 3P` camera mode
+- **Esc / P** — pause
 
 ## Development
 
 ```bash
 npm install
-npm run dev        # vite dev server at http://localhost:5173
+npm run dev        # Vite dev server at http://localhost:5173
 npm run typecheck  # tsc --noEmit (strict)
-npm run build      # tsc --noEmit && vite build  -> dist/
+npm run build      # tsc --noEmit && vite build -> dist/
 ```
 
-### QA URL params
-- `?level=N` — start at level N (0=forest, 1=desert, 2=alien).
-- `?boss=1` — skip the waves and jump straight to the level boss.
+### QA URL Params
+- `?stage=N` (or `?level=N`) — start at stage `0..4` (`0`=Meadow, `1`=Desert, `2`=Frost, `3`=Iron Citadel, `4`=Boss Showdown).
+- `?boss=1` — jump straight to the boss wave.
+- `?cam=1p` — start directly in First-Person (`1P`) gunner view.
 
-## Android packaging (Capacitor)
+## Android APK Packaging (Capacitor)
 
-The web build (`dist/`) is wrapped in a native Android shell with Capacitor and exported as an AAB for the Play Store. Requires the Android SDK + JDK + Gradle.
+The production web build (`dist/`, including all offline `.glb` models and biome textures under `assets/`) is packaged into a native Android shell (`com.rocketeee.tankbattle3d`, immersive fullscreen `sensorLandscape`) via Capacitor 6. Requires **JDK 17** and **Android SDK (API 34)**.
 
 ```bash
 npm run build
-npx cap add android        # first time only
-npm run cap:sync           # cap sync android
-# then build the AAB from the android/ project (Gradle / Android Studio)
+npm run cap:sync           # npx cap sync android
+
+# Build a directly phone-installable signed debug APK:
+cd android
+./gradlew assembleDebug    # Windows PowerShell: .\gradlew.bat assembleDebug
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Tech stack
-- [Three.js](https://threejs.org/) `0.160` — WebGL 3D
+For signed Google Play release builds, configure `android/keystore.properties` (gitignored) and run `./gradlew assembleRelease` or `./gradlew bundleRelease`.
+
+## Tech Stack
+- [Three.js](https://threejs.org/) `0.160` — WebGL 3D rendering & `GLTFLoader`
+- [Blender](https://www.blender.org/) Python pipeline — procedural stylized cartoon `.glb` generation (`scripts/blender/`)
 - [Vite](https://vitejs.dev/) `5` + [TypeScript](https://www.typescriptlang.org/) `5` (strict)
-- [Capacitor](https://capacitorjs.com/) — Android packaging
+- [Capacitor](https://capacitorjs.com/) `6` — native Android APK packaging
 
-## Project layout
+## Project Layout
 ```
+public/assets/
+  models/tanks/      # 11 cartoon GLBs (5 tanks, 4 pickups, 2 shells) + manifest.json
+  models/env/        # 12 cartoon environment & interactive prop GLBs + env_manifest.json
+  textures/          # 4 seamless biome ground PNGs (meadow, desert, snow, volcano)
+scripts/blender/
+  build_tanks.py     # Blender generator for tanks, pickups & shells (+ tanks/ helpers)
+  build_env.py       # Blender generator for environment props & biome textures (+ env/ helpers)
 src/
   main.ts            # bootstrap + loading screen
-  styles.css         # HUD / touch controls / overlays
+  styles.css         # stylized cartoon HUD / menus / 1P scope / mobile touch controls
+  ui/icons.ts        # custom cartoon SVG icon set
   game/
-    Game.ts          # orchestrator + state machine + collisions
-    Player.ts        # tank: move / aim / jump skill / lives / invincibility
-    Enemy.ts         # gray aliens + UFOs (AI, health bars, crits)
-    Boss.ts          # per-level boss attack patterns
-    levels.ts        # data-driven level configs + environment builder
-    HUD.ts           # DOM HUD (status, boss bar, level chips, minimap, overlays)
-    Input.ts         # touch joystick + aim zone + buttons + keyboard/mouse
-    Bullet.ts        # bullet pool + movement
-    Particles.ts     # explosion / muzzle / hit / ring / jet-flame VFX
+    Game.ts          # game orchestrator, combat loop, interactive cover & stage progression
+    UIContract.ts    # typed state/callback contract between 3D engine and HUD
+    AssetManager.ts  # GLTFLoader + texture preloader & cache
+    AssetFactory.ts  # stylized cartoon fallback meshes
+    Player.ts        # player tank rig, recoil, tread UVs, jump skill & 1P/3P camera
+    Enemy.ts         # Scout, Heavy & Sniper tank AI + laser telegraphs
+    Boss.ts          # Boss Dreadnought multi-phase attacks & minion summons
+    levels.ts        # 5 handcrafted stages across 4 biomes + interactive props
+    Pickups.ts       # 3D floating power-up items (Heal, Rapid, Shield, Speed)
+    Bullet.ts        # shell pool, trails & steel-wall ricochets
+    Particles.ts     # cartoon explosions, muzzle flashes, shockwaves & tread dust
     Audio.ts         # procedural WebAudio SFX
-    HealthBar.ts     # 3D billboard health bars + floating damage text
-    AssetFactory.ts  # all procedural low-poly meshes
+    HealthBar.ts     # camera-facing 3D billboard health bars & floating damage numbers
+    HUD.ts           # cartoon DOM HUD, 1P gunner reticle, minimap & upgrade/result modals
+    Input.ts         # twin-stick mobile touch + desktop keyboard/mouse input
     util.ts          # math helpers
+android/             # Capacitor 6 Android project (JDK 17 / API 34, immersive landscape)
+capacitor.config.ts  # Capacitor Android packaging config
 ```
 
 ## 中文简介
 
-**萌坦大战（Tank Battle 3D）** 是一款基于 **Three.js + Vite + TypeScript** 开发的移动端 Q 版 3D 坦克对战游戏，支持触屏摇杆与自动瞄准辅助，并可通过 **Capacitor** 打包为 Android 应用（AAB）。游戏内的低多边形 3D 模型、粒子特效与 WebAudio 音效全部由代码程序化生成，无需外部二进制资源包。
+**萌坦大战 v2.0（Tank Battle 3D）** 是一款基于 **Three.js + Vite + TypeScript + Blender GLB 美术管线** 打造的现代风格化卡通 3D 坦克对战游戏，支持桌面端键鼠与移动端双摇杆触屏操作，并可通过 **Capacitor** 直接打包为离线可玩的 Android APK。
 
-- **核心玩法**：左手虚拟摇杆移动、右手拖动瞄准炮塔（桌面端支持 WASD + 鼠标），支持头部暴击（2× 金色伤害数字）与喷射跳跃震荡波技能。
-- **三大关卡与 Boss**：森林（机械统帅）、沙漠（沙暴蝎王）、外星球（虚空母舰）。
+- **风格化卡通 3D 全面升级**：23 个 Blender 制作的高细节卡通 `.glb` 3D 模型（含炮塔独立瞄准、炮管后坐力、履带滚动动画与 4 套无缝地貌贴图），搭配柔和阴影与卡通边缘光渲染。
+- **第一人称 / 第三人称自由切换（1P / 3P）**：点击右上角 `1P/3P` 按钮或按 `V` 键，随时切入坦克炮手第一人称瞄准镜视角体验沉浸式炮击对战。
+- **五大主题关卡与丰富战术互动**：青草训练营、赤沙峡谷、极寒要塞、钢铁堡垒与决战核心 Boss 战；支持可破坏木箱/沙袋掉落 3D 道具、连锁爆炸油桶、钢铁掩体跳弹、连杀倍率与关间坦克强化升级。

@@ -10,5 +10,14 @@ android/.gradle/
 android/local.properties
 android/app/release/
 android/app/src/main/assets/public/
+android/keystore.properties
+dist-apk/
+*.apk
+*.aab
 *.keystore
 *.jks
+# Python / Blender caches
+__pycache__/
+*.pyc
+*.blend1
+*.blend2

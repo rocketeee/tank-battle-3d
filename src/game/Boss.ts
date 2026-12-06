@@ -1,124 +1,342 @@
 import * as THREE from 'three';
-import { makeBoss } from './AssetFactory';
+import { AssetManager, TankRig, disposeInstance, setRigHitFlash } from './AssetManager';
+import { Obstacle, resolveCircleObstacles } from './levels';
 import { Particles } from './Particles';
+import { AudioEngine } from './Audio';
 import { FireIntent } from './Enemy';
+import { damp, rand, rotateToward } from './util';
 
-const BOSS_CONFIG = [
-  { name: '机械统帅', hp: 1500, color: 0x7cff6b, altitude: 0, speed: 2.2 },
-  { name: '沙暴蝎王', hp: 2200, color: 0xffb24a, altitude: 0, speed: 2.6 },
-  { name: '虚空母舰', hp: 3200, color: 0xc06bff, altitude: 1.0, speed: 3.2 },
+export interface MortarTarget {
+  pos: THREE.Vector3;
+  radius: number;
+  timer: number;
+  duration: number;
+  ring: THREE.Mesh;
+  fill: THREE.Mesh;
+}
+
+export interface BossUpdateResult {
+  shots: FireIntent[];
+  mortarImpacts: { pos: THREE.Vector3; radius: number; damage: number }[];
+  summonScouts: THREE.Vector3[];
+  enteredPhase2: boolean;
+}
+
+const BOSS_CONFIGS = [
+  { name: '铁甲上尉 · 无畏舰', hp: 520, speed: 2.7, color: 0xff7030, spreadHalf: 1, mortarCount: 2 },
+  { name: '沙暴领主 · 蝎王战车', hp: 680, speed: 3.0, color: 0xffae30, spreadHalf: 2, mortarCount: 2 },
+  { name: '冰霜巨兽 · 极地要塞', hp: 860, speed: 3.1, color: 0x4ad8ff, spreadHalf: 2, mortarCount: 3 },
+  { name: '熔岩统帅 · 钢铁霸主', hp: 1050, speed: 3.3, color: 0xff4530, spreadHalf: 2, mortarCount: 3 },
+  { name: '终极无畏舰 · OMEGA', hp: 1350, speed: 3.5, color: 0xff2b5e, spreadHalf: 3, mortarCount: 4 },
 ];
 
 export class Boss {
+  rig: TankRig;
   group: THREE.Group;
   hp: number;
   hpMax: number;
   name: string;
   alive = true;
-  radius = 2.4;
-  headY: number;
+  radius = 2.3;
+  headY = 2.3;
   level: number;
+  phase = 1;
 
+  bodyYaw = 0;
+  aimYaw = 0;
+
+  private scene: THREE.Scene;
   private color: number;
-  private altitude: number;
   private speed: number;
-  private atkTimer = 2.0;
-  private burstTimer = 5.0;
-  private spiralAngle = 0;
-  private enraged = false;
+  private spreadHalf: number;
+  private mortarCount: number;
 
-  constructor(scene: THREE.Scene, level: number) {
-    this.level = level;
-    const cfg = BOSS_CONFIG[level];
-    this.group = makeBoss(level);
+  private barrageTimer = 2.0;
+  private mortarTimer = 4.2;
+  private radialTimer = 6.5;
+  private summonTimer = 9.0;
+
+  private barrelRecoil = 0;
+  private hitFlash = 0;
+  private mortars: MortarTarget[] = [];
+
+  constructor(scene: THREE.Scene, assets: AssetManager, level: number, customName?: string) {
+    this.scene = scene;
+    this.level = Math.max(0, Math.min(BOSS_CONFIGS.length - 1, level));
+    const cfg = BOSS_CONFIGS[this.level];
+
+    this.rig = assets.createTankRig('boss_tank', 2.25, 2.55);
+    this.group = this.rig.root;
+    scene.add(this.group);
+
     this.hpMax = cfg.hp;
     this.hp = cfg.hp;
-    this.name = cfg.name;
+    this.name = customName ?? cfg.name;
     this.color = cfg.color;
-    this.altitude = cfg.altitude;
     this.speed = cfg.speed;
-    this.headY = (this.group.userData.headY as number) ?? 2.5;
-    scene.add(this.group);
+    this.spreadHalf = cfg.spreadHalf;
+    this.mortarCount = cfg.mortarCount;
   }
 
   spawnAt(pos: THREE.Vector3) {
-    this.group.position.set(pos.x, this.altitude, pos.z);
+    this.group.position.set(pos.x, 0, pos.z);
+    this.bodyYaw = Math.atan2(-pos.x, -pos.z);
+    this.aimYaw = this.bodyYaw;
+    this.syncTransforms();
   }
 
-  private muzzleWorld(): THREE.Vector3 {
-    const local = (this.group.userData.muzzleLocal as THREE.Vector3).clone();
+  getMuzzleWorldPos(side?: 'l' | 'r'): THREE.Vector3 {
     this.group.updateMatrixWorld(true);
-    return this.group.localToWorld(local);
-  }
-
-  update(dt: number, playerPos: THREE.Vector3, time: number): FireIntent[] {
-    if (!this.alive) return [];
-    const intents: FireIntent[] = [];
+    const out = new THREE.Vector3();
+    if (side === 'l' && this.rig.muzzleL) {
+      this.rig.muzzleL.getWorldPosition(out);
+      return out;
+    }
+    if (side === 'r' && this.rig.muzzleR) {
+      this.rig.muzzleR.getWorldPosition(out);
+      return out;
+    }
+    if (this.rig.muzzle) {
+      this.rig.muzzle.getWorldPosition(out);
+      return out;
+    }
     const p = this.group.position;
-    const toPlayer = new THREE.Vector3(playerPos.x - p.x, 0, playerPos.z - p.z);
-    const dist = toPlayer.length();
-    toPlayer.normalize();
-
-    // keep mid distance, slowly strafe
-    if (dist > 13) p.addScaledVector(toPlayer, this.speed * dt);
-    else if (dist < 9) p.addScaledVector(toPlayer, -this.speed * dt);
-    const tangent = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x);
-    p.addScaledVector(tangent, Math.sin(time * 0.5) * this.speed * 0.6 * dt);
-    if (this.level === 2) p.y = this.altitude + Math.sin(time * 1.2) * 0.6;
-    this.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
-    if (this.level === 2) this.group.rotation.y = time * 0.6; // mothership spin
-
-    if (!this.enraged && this.hp < this.hpMax * 0.4) {
-      this.enraged = true;
-    }
-    const rate = this.enraged ? 0.6 : 1;
-
-    // aimed shots
-    this.atkTimer -= dt;
-    if (this.atkTimer <= 0) {
-      this.atkTimer = (this.level === 2 ? 1.2 : 1.6) * rate;
-      const muzzle = this.muzzleWorld();
-      const baseDir = new THREE.Vector3(playerPos.x - muzzle.x, (playerPos.y + 0.6) - muzzle.y, playerPos.z - muzzle.z).normalize();
-      const spread = this.level + 1;
-      for (let i = -spread; i <= spread; i++) {
-        const a = i * 0.12;
-        const dir = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-        intents.push({ pos: muzzle.clone(), dir, color: this.color, speed: 16, damage: 2 });
-      }
-    }
-
-    // radial burst / spiral
-    this.burstTimer -= dt;
-    if (this.burstTimer <= 0) {
-      this.burstTimer = (this.level === 2 ? 0.12 : 3.5) * (this.enraged ? 0.7 : 1);
-      const center = new THREE.Vector3(p.x, p.y + this.headY * 0.5, p.z);
-      if (this.level === 2) {
-        // continuous spiral
-        this.spiralAngle += 0.5;
-        for (let k = 0; k < 3; k++) {
-          const a = this.spiralAngle + (k * Math.PI * 2) / 3;
-          const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-          intents.push({ pos: center.clone(), dir, color: this.color, speed: 12, damage: 2 });
-        }
-      } else {
-        const count = 12;
-        for (let i = 0; i < count; i++) {
-          const a = (i / count) * Math.PI * 2;
-          const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-          intents.push({ pos: center.clone(), dir, color: this.color, speed: 11, damage: 2 });
-        }
-      }
-    }
-
-    return intents;
+    return new THREE.Vector3(p.x + Math.sin(this.aimYaw) * 2.8, 1.9, p.z + Math.cos(this.aimYaw) * 2.8);
   }
 
-  takeDamage(dmg: number, hitY: number, particles: Particles): { crit: boolean; dmg: number; killed: boolean } {
-    const headWorldY = this.group.position.y + this.headY;
-    const crit = hitY >= headWorldY - 0.9;
-    const finalDmg = crit ? Math.round(dmg * 2) : dmg;
-    this.hp -= finalDmg;
-    const hitPos = new THREE.Vector3(this.group.position.x + (Math.random() - 0.5), hitY, this.group.position.z + (Math.random() - 0.5));
+  update(
+    dt: number,
+    time: number,
+    playerPos: THREE.Vector3,
+    obstacles: Obstacle[],
+    particles: Particles,
+    audio: AudioEngine,
+  ): BossUpdateResult {
+    const res: BossUpdateResult = {
+      shots: [],
+      mortarImpacts: [],
+      summonScouts: [],
+      enteredPhase2: false,
+    };
+    if (!this.alive) return res;
+
+    // --- 1. Phase transitions ---
+    const hpRatio = this.hp / this.hpMax;
+    if (this.phase === 1 && hpRatio <= 0.58) {
+      this.phase = 2;
+      res.enteredPhase2 = true;
+      this.summonTimer = 1.2; // quickly summon escort scouts on Phase 2!
+      particles.ring(new THREE.Vector3(this.group.position.x, 0.2, this.group.position.z), 0xff2b5e, 6.5);
+      audio.bossWarn();
+    } else if (this.phase === 2 && this.level >= 3 && hpRatio <= 0.28) {
+      this.phase = 3;
+      particles.ring(new THREE.Vector3(this.group.position.x, 0.2, this.group.position.z), 0xffd54a, 7.2);
+      audio.bossWarn();
+    }
+
+    // --- 2. Movement & Turret Aim ---
+    const p = this.group.position;
+    const dx = playerPos.x - p.x;
+    const dz = playerPos.z - p.z;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const toPlayerYaw = Math.atan2(dx, dz);
+
+    const tangentX = -nz;
+    const tangentZ = nx;
+    const radial = dist > 15 ? 0.9 : dist < 9.5 ? -0.65 : 0;
+    const strafe = Math.sin(time * 0.55) * 0.75;
+    const mvX = nx * radial + tangentX * strafe;
+    const mvZ = nz * radial + tangentZ * strafe;
+    const mvLen = Math.hypot(mvX, mvZ);
+    if (mvLen > 0.08) {
+      const desiredBody = Math.atan2(mvX, mvZ);
+      this.bodyYaw = rotateToward(this.bodyYaw, desiredBody, 2.2 * dt);
+      const spd = this.speed * (this.phase >= 2 ? 1.22 : 1.0);
+      p.x += Math.sin(this.bodyYaw) * spd * dt;
+      p.z += Math.cos(this.bodyYaw) * spd * dt;
+      if (this.rig.trackMapL) this.rig.trackMapL.offset.y += spd * 0.32 * dt;
+      if (this.rig.trackMapR) this.rig.trackMapR.offset.y += spd * 0.32 * dt;
+      resolveCircleObstacles(p, this.radius, 0, obstacles);
+    }
+
+    this.aimYaw = rotateToward(this.aimYaw, toPlayerYaw, (this.phase >= 2 ? 4.2 : 3.2) * dt);
+
+    // --- 3. Recoil & Hit Flash ---
+    this.barrelRecoil = damp(this.barrelRecoil, 0, 10, dt);
+    if (this.hitFlash > 0) {
+      this.hitFlash = Math.max(0, this.hitFlash - dt * 5.5);
+      setRigHitFlash(
+        this.rig.materials,
+        this.rig.baseEmissives,
+        this.rig.baseEmissiveIntensities,
+        this.hitFlash,
+        this.phase >= 2 ? 0xff7040 : 0xffffff,
+      );
+    } else if (this.phase >= 2) {
+      // Subtle enraged ember glow pulse
+      const glow = 0.14 + Math.sin(time * 8) * 0.07;
+      setRigHitFlash(this.rig.materials, this.rig.baseEmissives, this.rig.baseEmissiveIntensities, glow, 0xff2b3a);
+    }
+    this.syncTransforms();
+
+    const rateScale = this.phase === 3 ? 0.66 : this.phase === 2 ? 0.78 : 1.0;
+
+    // --- 4. Attack Pattern A: Spread Cannon Barrage ---
+    this.barrageTimer -= dt;
+    if (this.barrageTimer <= 0) {
+      this.barrageTimer = 2.15 * rateScale;
+      const muzzleL = this.getMuzzleWorldPos('l');
+      const muzzleR = this.getMuzzleWorldPos('r');
+      const half = this.spreadHalf + (this.phase >= 2 ? 1 : 0);
+      const baseDir = new THREE.Vector3(Math.sin(this.aimYaw), 0, Math.cos(this.aimYaw));
+      for (let i = -half; i <= half; i++) {
+        const angle = i * 0.15;
+        const dir = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+        const spawnPos = i < 0 ? muzzleR : i > 0 ? muzzleL : this.getMuzzleWorldPos();
+        res.shots.push({
+          pos: spawnPos.clone(),
+          dir,
+          color: this.color,
+          speed: 17 + this.level * 1.1,
+          damage: 16,
+          heavy: i === 0,
+        });
+      }
+      this.barrelRecoil = 0.45;
+      particles.muzzle(muzzleL, baseDir, this.color);
+      particles.muzzle(muzzleR, baseDir, this.color);
+    }
+
+    // --- 5. Attack Pattern B: Mortar Target Warning Circles ---
+    this.mortarTimer -= dt;
+    if (this.mortarTimer <= 0) {
+      this.mortarTimer = 4.8 * rateScale;
+      const count = this.mortarCount + (this.phase >= 2 ? 1 : 0);
+      for (let i = 0; i < count; i++) {
+        const scatter = i === 0 ? 1.5 : 5.5;
+        const a = rand(0, Math.PI * 2);
+        const r = rand(0, scatter);
+        const tx = THREE.MathUtils.clamp(playerPos.x + Math.cos(a) * r, -24, 24);
+        const tz = THREE.MathUtils.clamp(playerPos.z + Math.sin(a) * r, -24, 24);
+        this.spawnMortarWarning(new THREE.Vector3(tx, 0, tz), 2.75, 1.38);
+      }
+      audio.fire(true);
+    }
+
+    // Update active mortar circles
+    for (let i = this.mortars.length - 1; i >= 0; i--) {
+      const m = this.mortars[i];
+      m.timer -= dt;
+      const t = 1 - Math.max(0, m.timer / m.duration);
+      m.fill.scale.setScalar(Math.max(0.05, t));
+      const fMat = m.fill.material as THREE.MeshBasicMaterial;
+      fMat.opacity = 0.22 + t * 0.42;
+      const rMat = m.ring.material as THREE.MeshBasicMaterial;
+      rMat.color.setHex(t > 0.78 && Math.floor(m.timer * 24) % 2 === 0 ? 0xffe45e : 0xff2e44);
+
+      if (m.timer <= 0) {
+        particles.explosion(new THREE.Vector3(m.pos.x, 0.4, m.pos.z), 0xff4520, 1.55);
+        audio.explosion(false);
+        res.mortarImpacts.push({ pos: m.pos.clone(), radius: m.radius, damage: 22 });
+        this.disposeMortar(m);
+        this.mortars.splice(i, 1);
+      }
+    }
+
+    // --- 6. Attack Pattern C: Phase 2/3 Radial Shock Ring Barrage ---
+    if (this.phase >= 2) {
+      this.radialTimer -= dt;
+      if (this.radialTimer <= 0) {
+        this.radialTimer = (this.phase === 3 ? 3.8 : 5.4);
+        const shots = this.phase === 3 ? 14 : 10;
+        const center = new THREE.Vector3(p.x, 1.35, p.z);
+        for (let i = 0; i < shots; i++) {
+          const a = (i / shots) * Math.PI * 2 + time * 0.4;
+          res.shots.push({
+            pos: center.clone(),
+            dir: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)),
+            color: 0xffd54a,
+            speed: 13.5,
+            damage: 14,
+            heavy: false,
+          });
+        }
+      }
+    }
+
+    // --- 7. Attack Pattern D: Phase 2/3 Summon Scout Minions ---
+    if (this.phase >= 2) {
+      this.summonTimer -= dt;
+      if (this.summonTimer <= 0) {
+        this.summonTimer = 11.5;
+        const count = this.level >= 3 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const sx = THREE.MathUtils.clamp(p.x + side * 4.5, -24, 24);
+          const sz = THREE.MathUtils.clamp(p.z + 2.5, -24, 24);
+          res.summonScouts.push(new THREE.Vector3(sx, 0, sz));
+        }
+      }
+    }
+
+    return res;
+  }
+
+  private spawnMortarWarning(pos: THREE.Vector3, radius: number, duration: number) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.18, radius, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xff2e44,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.07, pos.z);
+
+    const fill = new THREE.Mesh(
+      new THREE.CircleGeometry(radius - 0.16, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xff4520,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.set(pos.x, 0.06, pos.z);
+    fill.scale.setScalar(0.05);
+
+    this.scene.add(ring, fill);
+    this.mortars.push({ pos, radius, timer: duration, duration, ring, fill });
+  }
+
+  private disposeMortar(m: MortarTarget) {
+    this.scene.remove(m.ring, m.fill);
+    m.ring.geometry.dispose();
+    (m.ring.material as THREE.Material).dispose();
+    m.fill.geometry.dispose();
+    (m.fill.material as THREE.Material).dispose();
+  }
+
+  private syncTransforms() {
+    this.group.rotation.y = this.bodyYaw;
+    this.rig.turret.rotation.y = this.aimYaw - this.bodyYaw;
+    if (this.rig.barrel) {
+      this.rig.barrel.position.z = this.rig.barrelBaseZ - this.barrelRecoil;
+    }
+  }
+
+  takeDamage(dmg: number, hitPos: THREE.Vector3, particles: Particles): { crit: boolean; dmg: number; killed: boolean } {
+    const crit = hitPos.y >= this.headY - 0.55 || Math.random() < 0.14;
+    const finalDmg = crit ? Math.round(dmg * 1.5) : dmg;
+    this.hp = Math.max(0, this.hp - finalDmg);
+    this.hitFlash = 1.0;
     particles.hit(hitPos, crit);
     if (this.hp <= 0 && this.alive) {
       this.alive = false;
@@ -128,27 +346,21 @@ export class Boss {
   }
 
   centerWorld(): THREE.Vector3 {
-    return new THREE.Vector3(this.group.position.x, this.group.position.y + this.headY * 0.5, this.group.position.z);
+    return new THREE.Vector3(this.group.position.x, 1.5, this.group.position.z);
   }
 
-  /** Big multi-explosion death sequence. */
   explode(particles: Particles) {
     const c = this.centerWorld();
     for (let i = 0; i < 8; i++) {
-      const off = new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4);
-      setTimeout(() => particles.explosion(c.clone().add(off), this.color, 2), i * 90);
+      const off = new THREE.Vector3((Math.random() - 0.5) * 4.5, Math.random() * 2.8, (Math.random() - 0.5) * 4.5);
+      window.setTimeout(() => particles.explosion(c.clone().add(off), this.color, 2.0), i * 95);
     }
   }
 
   dispose(scene: THREE.Scene) {
+    for (const m of this.mortars) this.disposeMortar(m);
+    this.mortars = [];
     scene.remove(this.group);
-    this.group.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.userData.isOutline) return;
-      if (m.geometry) m.geometry.dispose();
-      const mat = m.material;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else if (mat) mat.dispose();
-    });
+    disposeInstance(this.group);
   }
 }
