@@ -76,3 +76,10 @@ src/
     AssetFactory.ts  # all procedural low-poly meshes
     util.ts          # math helpers
 ```
+
+## 中文简介
+
+**萌坦大战（Tank Battle 3D）** 是一款基于 **Three.js + Vite + TypeScript** 开发的移动端 Q 版 3D 坦克对战游戏，支持触屏摇杆与自动瞄准辅助，并可通过 **Capacitor** 打包为 Android 应用（AAB）。游戏内的低多边形 3D 模型、粒子特效与 WebAudio 音效全部由代码程序化生成，无需外部二进制资源包。
+
+- **核心玩法**：左手虚拟摇杆移动、右手拖动瞄准炮塔（桌面端支持 WASD + 鼠标），支持头部暴击（2× 金色伤害数字）与喷射跳跃震荡波技能。
+- **三大关卡与 Boss**：森林（机械统帅）、沙漠（沙暴蝎王）、外星球（虚空母舰）。
