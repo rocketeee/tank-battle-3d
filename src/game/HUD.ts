@@ -34,11 +34,15 @@ export class HUD implements GameHUD {
   private livesHearts: HTMLElement;
   private powerupBar: HTMLElement;
 
-  // Top-center stage / boss
+  // Top-center stage / mutator / boss
   private stageBiomeIco: HTMLElement;
   private stageTitleEl: HTMLElement;
   private waveBadgeEl: HTMLElement;
   private enemiesLeftEl: HTMLElement;
+  private mutatorPillEl: HTMLElement;
+  private mutatorBadgeEl: HTMLElement;
+  private mutatorTitleEl: HTMLElement;
+  private mutatorMulEl: HTMLElement;
   private bossWrap: HTMLElement;
   private bossNameEl: HTMLElement;
   private bossPhaseEl: HTMLElement;
@@ -71,6 +75,14 @@ export class HUD implements GameHUD {
   private menuStarsVal: HTMLElement;
   private menuCoinsVal: HTMLElement;
   private menuMuteBtn: HTMLButtonElement;
+  private grokApiBtn: HTMLButtonElement;
+  private grokApiDot: HTMLElement;
+  private grokPopover: HTMLElement;
+  private grokStatusBadge: HTMLElement;
+  private grokKeyInput: HTMLInputElement;
+  private grokSaveBtn: HTMLButtonElement;
+  private grokClearBtn: HTMLButtonElement;
+  private grokCloseBtn: HTMLButtonElement;
   private stageGrid: HTMLElement;
   private playCtaBtn: HTMLButtonElement;
   private playCtaSub: HTMLElement;
@@ -115,6 +127,9 @@ export class HUD implements GameHUD {
   private lastShieldKey = '';
   private lastLivesKey = '';
   private lastStagePillKey = '';
+  private lastMutatorKey = '';
+  private lastGrokEnabled: boolean | null = null;
+  private grokPopoverOpen = false;
   private lastBossActive = false;
   private lastBossKey = '';
   private lastScore = -1;
@@ -150,11 +165,15 @@ export class HUD implements GameHUD {
     this.livesHearts = wrapper.querySelector('.lives-hearts')!;
     this.powerupBar = wrapper.querySelector('.powerup-bar')!;
 
-    // Top-center stage + boss
+    // Top-center stage + mutator + boss
     this.stageBiomeIco = wrapper.querySelector('.stage-biome-ico')!;
     this.stageTitleEl = wrapper.querySelector('.stage-title')!;
     this.waveBadgeEl = wrapper.querySelector('.wave-badge')!;
     this.enemiesLeftEl = wrapper.querySelector('.enemies-left')!;
+    this.mutatorPillEl = wrapper.querySelector('.mutator-pill')!;
+    this.mutatorBadgeEl = wrapper.querySelector('.mutator-badge')!;
+    this.mutatorTitleEl = wrapper.querySelector('.mutator-title')!;
+    this.mutatorMulEl = wrapper.querySelector('.mutator-mul')!;
     this.bossWrap = wrapper.querySelector('.boss-bar-wrap')!;
     this.bossNameEl = wrapper.querySelector('.boss-name-txt')!;
     this.bossPhaseEl = wrapper.querySelector('.boss-phase')!;
@@ -198,6 +217,14 @@ export class HUD implements GameHUD {
     this.menuStarsVal = wrapper.querySelector('.menu-stars-val')!;
     this.menuCoinsVal = wrapper.querySelector('.menu-coins-val')!;
     this.menuMuteBtn = wrapper.querySelector('.menu-mute-btn')!;
+    this.grokApiBtn = wrapper.querySelector('.grok-api-btn')!;
+    this.grokApiDot = wrapper.querySelector('.grok-api-dot')!;
+    this.grokPopover = wrapper.querySelector('.grok-popover')!;
+    this.grokStatusBadge = wrapper.querySelector('.grok-status-badge')!;
+    this.grokKeyInput = wrapper.querySelector('.grok-key-input')!;
+    this.grokSaveBtn = wrapper.querySelector('.grok-save-btn')!;
+    this.grokClearBtn = wrapper.querySelector('.grok-clear-btn')!;
+    this.grokCloseBtn = wrapper.querySelector('.grok-close-btn')!;
     this.stageGrid = wrapper.querySelector('.stage-grid')!;
     this.playCtaBtn = wrapper.querySelector('.play-cta')!;
     this.playCtaSub = wrapper.querySelector('.play-cta-sub')!;
@@ -276,6 +303,53 @@ export class HUD implements GameHUD {
     onTap(this.pauseRetryBtn, () => this.callbacks.onRetryStage());
     onTap(this.pauseMenuBtn, () => this.callbacks.onBackToMenu());
 
+    // Grok Tactical Radio API popover
+    const setGrokOpen = (open: boolean) => {
+      this.grokPopoverOpen = open;
+      this.grokPopover.classList.toggle('open', open);
+      this.grokApiBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        this.grokKeyInput.value = '';
+      }
+    };
+    onTap(this.grokApiBtn, () => setGrokOpen(!this.grokPopoverOpen));
+    onTap(this.grokCloseBtn, () => setGrokOpen(false));
+    onTap(this.grokSaveBtn, () => {
+      const val = this.grokKeyInput.value.trim();
+      if (val.length > 0) {
+        this.callbacks.onSetGrokApiKey?.(val);
+        this.grokKeyInput.value = '';
+        this.toast('Grok API 实时电台已启用 ⚡', 'info');
+        setGrokOpen(false);
+      } else {
+        this.grokKeyInput.focus();
+      }
+    });
+    onTap(this.grokClearBtn, () => {
+      this.grokKeyInput.value = '';
+      this.callbacks.onSetGrokApiKey?.('');
+      this.toast('已切换回离线战术词库', 'info');
+    });
+    // Prevent typing inside API key input from triggering game hotkeys (WASD/V/Space/Esc)
+    this.grokKeyInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.grokSaveBtn.click();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setGrokOpen(false);
+      }
+    });
+    this.grokKeyInput.addEventListener('keyup', (e) => e.stopPropagation());
+    this.grokPopover.addEventListener('click', (e) => e.stopPropagation());
+    window.addEventListener('click', (e) => {
+      if (!this.grokPopoverOpen) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest('.grok-popover') || t.closest('.grok-api-btn'))) return;
+      setGrokOpen(false);
+    });
+
     // Event delegation for stage cards
     this.stageGrid.addEventListener('click', (e) => {
       const card = (e.target as HTMLElement).closest<HTMLElement>('.stage-card');
@@ -324,6 +398,11 @@ export class HUD implements GameHUD {
         }
         this.lastStagesKey = '';
       }
+      if (state.screen !== 'menu' && this.grokPopoverOpen) {
+        this.grokPopoverOpen = false;
+        this.grokPopover.classList.remove('open');
+        this.grokApiBtn.setAttribute('aria-expanded', 'false');
+      }
       if (state.screen === 'upgrade') this.lastUpgradeKey = '';
       if (state.screen === 'victory' || state.screen === 'gameover') this.lastResultKey = '';
     }
@@ -357,8 +436,19 @@ export class HUD implements GameHUD {
     // 5. Power-ups
     this.syncPowerups(state.powerups);
 
-    // 6. Stage / Wave pill & Boss bar
+    // 6. Stage / Wave pill, Grok Mutator pill & Boss bar
     this.syncStageAndBoss(state);
+
+    // 6b. Grok API status badge
+    const grokOn = Boolean(state.grokApiEnabled);
+    if (grokOn !== this.lastGrokEnabled) {
+      this.lastGrokEnabled = grokOn;
+      this.grokApiBtn.classList.toggle('live', grokOn);
+      this.grokApiDot.classList.toggle('live', grokOn);
+      this.grokStatusBadge.classList.toggle('live', grokOn);
+      this.grokStatusBadge.textContent = grokOn ? '● Grok API 实时连线' : '● 离线战术词库';
+      this.grokKeyInput.placeholder = grokOn ? '已配置密钥（输入新 Key 可覆盖）' : '输入 xAI API Key（可选，xai-...）';
+    }
 
     // 7. Score, Coins, Combo
     this.syncScoreAndCombo(state);
@@ -479,6 +569,27 @@ export class HUD implements GameHUD {
         : state.enemiesLeft > 0
           ? `剩余 ${state.enemiesLeft}`
           : '准备中';
+    }
+
+    // Grok Tactical Wave Mutator pill
+    const mut = state.mutator;
+    const mutKey = mut ? `${mut.badge}|${mut.titleZh}|${mut.scoreMul}|${mut.descriptionZh}` : '';
+    if (mutKey !== this.lastMutatorKey) {
+      const hadPrev = this.lastMutatorKey.length > 0;
+      this.lastMutatorKey = mutKey;
+      this.mutatorPillEl.classList.toggle('show', Boolean(mut));
+      if (mut) {
+        this.mutatorBadgeEl.textContent = mut.badge;
+        this.mutatorTitleEl.textContent = mut.titleZh;
+        const mulStr = mut.scoreMul.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+        this.mutatorMulEl.textContent = `×${mulStr}`;
+        this.mutatorPillEl.title = `${mut.titleEn}: ${mut.descriptionZh}`;
+        if (hadPrev) {
+          this.mutatorPillEl.classList.remove('pop');
+          void this.mutatorPillEl.offsetWidth;
+          this.mutatorPillEl.classList.add('pop');
+        }
+      }
     }
 
     if (isBoss !== this.lastBossActive) {
@@ -837,13 +948,20 @@ const TEMPLATE = `
       <div class="powerup-bar"></div>
     </div>
 
-    <!-- Top-Center: Stage/Wave Pill + Boss HP Bar -->
+    <!-- Top-Center: Stage/Wave Pill + Grok Mutator Pill + Boss HP Bar -->
     <div class="hud-top-center">
       <div class="stage-pill">
         <span class="svg-ico stage-biome-ico">${biomeIcon('meadow')}</span>
         <span class="stage-title">第1关 · 青草训练营</span>
         <span class="wave-badge">第 1/3 波</span>
         <span class="enemies-left">准备中</span>
+      </div>
+
+      <div class="mutator-pill" title="">
+        <span class="mutator-grok-tag">GROK</span>
+        <span class="mutator-badge">⚡</span>
+        <span class="mutator-title">突击加速</span>
+        <span class="mutator-mul">×1.2</span>
       </div>
 
       <div class="boss-bar-wrap">
@@ -986,7 +1104,7 @@ const TEMPLATE = `
     <div class="menu-top-group">
       <div class="menu-topbar">
         <div class="menu-badges">
-          <span class="version-pill">v2.0 卡通3D</span>
+          <span class="version-pill">v2.1 卡通3D</span>
           <span class="total-stars-pill">
             <span class="svg-ico">${starSvg(true)}</span>
             <span class="menu-stars-val">0 / 15</span>
@@ -1003,9 +1121,37 @@ const TEMPLATE = `
             <span><b>Space</b> 跳跃</span>
             <span><b>V</b> 第一人称</span>
           </div>
+          <button type="button" class="cbtn cbtn-navy grok-api-btn ui-interactive" aria-expanded="false" title="Grok 战术电台设置">
+            <span class="grok-bolt">⚡</span>
+            <span>Grok API</span>
+            <span class="grok-api-dot"></span>
+          </button>
           <button type="button" class="cbtn cbtn-navy icon-btn menu-mute-btn ui-interactive" aria-label="音效开关">
             <span class="svg-ico">${ICONS.soundOn}</span>
           </button>
+        </div>
+      </div>
+
+      <div class="grok-popover cartoon-panel ui-interactive" role="dialog" aria-label="Grok 战术电台设置">
+        <div class="grok-pop-head">
+          <div class="grok-pop-title"><span>⚡</span><span>Grok 战术电台</span></div>
+          <button type="button" class="grok-close-btn ui-interactive" aria-label="关闭">✕</button>
+        </div>
+        <div class="grok-status-row">
+          <span class="grok-status-badge">● 离线战术词库</span>
+          <span class="grok-model-tag">grok-3-mini</span>
+        </div>
+        <p class="grok-pop-note">可选填入你自己的 xAI API Key 开启实时战报语音词条，仅存本机 localStorage，默认离线词库免配即玩。</p>
+        <input
+          type="password"
+          class="grok-key-input ui-interactive"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="输入 xAI API Key（可选，xai-...）"
+        />
+        <div class="grok-pop-actions">
+          <button type="button" class="cbtn cbtn-cyan grok-save-btn ui-interactive">保存启用</button>
+          <button type="button" class="cbtn cbtn-navy grok-clear-btn ui-interactive">清除离线</button>
         </div>
       </div>
 

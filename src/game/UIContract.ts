@@ -56,6 +56,14 @@ export interface StageResult {
   isFinal: boolean;
 }
 
+export interface HUDMutator {
+  badge: string;
+  titleZh: string;
+  titleEn: string;
+  descriptionZh: string;
+  scoreMul: number;
+}
+
 export interface HUDState {
   screen: ScreenState;
   hp: number;
@@ -85,6 +93,8 @@ export interface HUDState {
   upgrades?: UpgradeOption[];
   pickedUpgrade?: UpgradeId | null;
   stageResult?: StageResult;
+  mutator?: HUDMutator;
+  grokApiEnabled?: boolean;
 }
 
 export interface UICallbacks {
@@ -97,6 +107,7 @@ export interface UICallbacks {
   onContinueNext(): void;
   onRetryStage(): void;
   onBackToMenu(): void;
+  onSetGrokApiKey?(key: string): void;
 }
 
 export interface ControlEls {

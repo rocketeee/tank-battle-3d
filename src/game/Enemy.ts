@@ -129,7 +129,14 @@ export class Enemy {
   private dustTimer = 0;
   private muzzleToggle = 0;
 
-  constructor(scene: THREE.Scene, assets: AssetManager, kind: EnemyArchetype, hpScale: number) {
+  constructor(
+    scene: THREE.Scene,
+    assets: AssetManager,
+    kind: EnemyArchetype,
+    hpScale: number,
+    speedMul = 1,
+    fireRateMul = 1,
+  ) {
     this.kind = kind;
     const spec = ARCHETYPE_SPEC[kind];
     this.rig = assets.createTankRig(spec.modelKey, spec.shadowX, spec.shadowZ);
@@ -139,8 +146,8 @@ export class Enemy {
     this.hp = this.hpMax;
     this.radius = spec.radius;
     this.headY = spec.barHeight - 0.55;
-    this.speed = spec.speed * rand(0.92, 1.08);
-    this.fireInterval = spec.fireInterval * rand(0.9, 1.12);
+    this.speed = spec.speed * rand(0.92, 1.08) * speedMul;
+    this.fireInterval = (spec.fireInterval * rand(0.9, 1.12)) / Math.max(0.4, fireRateMul);
     this.fireTimer = rand(0.8, this.fireInterval * 0.9);
     this.scoreValue = spec.scoreValue;
     this.coinValue = spec.coinValue;

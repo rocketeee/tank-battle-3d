@@ -285,16 +285,21 @@ canvas {
   transform: translate(-50%, -50%) scale(0.7);
   z-index: 25;
   pointer-events: none;
-  padding: 10px 26px;
-  border-radius: 999px;
+  width: max-content;
+  max-width: min(86vw, 620px);
+  padding: 9px 24px;
+  border-radius: 24px;
   border: 3px solid var(--ink);
   background: linear-gradient(180deg, rgba(28, 45, 86, 0.94), rgba(15, 24, 48, 0.96));
   box-shadow: 0 6px 0 var(--ink), 0 14px 28px rgba(0, 0, 0, 0.48);
-  font-size: clamp(20px, 4.2vw, 34px);
+  font-size: clamp(16px, 3.2vw, 28px);
   font-weight: 900;
-  letter-spacing: 2px;
+  line-height: 1.28;
+  letter-spacing: 1.2px;
+  text-align: center;
   color: #ffffff;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
   opacity: 0;
 }
 
@@ -641,6 +646,62 @@ canvas {
 @keyframes bossBadgePulse {
   from { transform: scale(1); }
   to { transform: scale(1.07); }
+}
+
+/* Grok Tactical Wave Mutator Pill */
+.mutator-pill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(46, 26, 98, 0.94) 0%, rgba(25, 44, 102, 0.94) 100%);
+  border: 2.5px solid var(--ink);
+  box-shadow:
+    inset 0 1.5px 0 rgba(190, 165, 255, 0.34),
+    0 3.5px 0 rgba(10, 16, 32, 0.82);
+  white-space: nowrap;
+  max-width: 100%;
+}
+.mutator-pill.show {
+  display: inline-flex;
+}
+.mutator-pill.pop {
+  animation: mutatorPop 0.36s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+@keyframes mutatorPop {
+  0% { transform: scale(0.75); opacity: 0.6; }
+  65% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.mutator-grok-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #b87dff, #6d32e8);
+  border: 1.5px solid var(--ink);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #ffffff;
+}
+.mutator-badge {
+  font-size: 13px;
+  line-height: 1;
+}
+.mutator-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f0f5ff;
+  letter-spacing: 0.3px;
+}
+.mutator-mul {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe552, #ff9900);
+  border: 1.5px solid var(--ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #241200;
 }
 
 /* Dramatic Boss HP Bar */
@@ -1360,6 +1421,7 @@ canvas {
 }
 
 .menu-top-group {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1388,6 +1450,7 @@ canvas {
   font-size: 12px;
   font-weight: 900;
   color: #7ee8ff;
+  white-space: nowrap;
 }
 
 .total-stars-pill {
@@ -1402,6 +1465,7 @@ canvas {
   font-size: 13px;
   font-weight: 900;
   color: #ffe259;
+  white-space: nowrap;
 }
 .total-stars-pill .svg-ico {
   width: 17px;
@@ -1429,6 +1493,144 @@ canvas {
 }
 .legend-pill b {
   color: #ffe259;
+}
+
+/* Grok API Topbar Button & Compact Popover */
+.grok-api-btn {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.grok-api-btn .grok-bolt {
+  font-size: 14px;
+  line-height: 1;
+}
+.grok-api-btn.live {
+  background: linear-gradient(180deg, #8e5cff 0%, #5223c7 100%);
+  box-shadow: 0 5px 0 #2d0e7a, 0 8px 18px rgba(102, 51, 230, 0.45);
+}
+.grok-api-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8aa2cc;
+  border: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+.grok-api-dot.live {
+  background: #5ef576;
+  box-shadow: 0 0 8px #5ef576;
+}
+
+.grok-popover {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 35;
+  width: min(332px, calc(100vw - 28px));
+  padding: 13px 14px 14px;
+  display: none;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+  pointer-events: auto;
+  animation: modalPop 0.18s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+.grok-popover.open {
+  display: flex;
+}
+.grok-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grok-pop-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffe566;
+}
+.grok-close-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  background: #2b3f6e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.grok-close-btn:hover {
+  background: #3d5691;
+}
+.grok-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grok-status-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(12, 20, 44, 0.78);
+  border: 2px solid var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  color: #b7cef7;
+}
+.grok-status-badge.live {
+  background: rgba(24, 92, 48, 0.9);
+  color: #7eff96;
+}
+.grok-model-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #b39aff;
+  letter-spacing: 0.4px;
+}
+.grok-pop-note {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.42;
+  color: #b7cef5;
+}
+.grok-key-input {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 2.5px solid var(--ink);
+  background: rgba(9, 15, 32, 0.9);
+  color: #ffffff;
+  font-family: var(--font-cartoon);
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.grok-key-input:focus {
+  border-color: #62e3ff;
+  box-shadow: 0 0 0 2px rgba(98, 227, 255, 0.25);
+}
+.grok-pop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.grok-pop-actions .cbtn {
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 12px;
 }
 
 /* Title Hero Banner — anchored cleanly in upper third so center 3D showcase shines! */
@@ -2038,13 +2240,37 @@ canvas {
 /* Mobile Landscape — short viewport height (<= 510px) */
 @media (max-height: 510px) {
   .toast {
-    top: 20.5%;
-    padding: 5px 16px;
-    font-size: clamp(14px, 4.1vh, 18px);
-    letter-spacing: 1px;
+    top: 25.5%;
+    max-width: min(82vw, 540px);
+    padding: 5px 15px;
+    border-radius: 18px;
+    font-size: clamp(13px, 3.8vh, 17px);
+    line-height: 1.22;
+    letter-spacing: 0.8px;
     border-width: 2.5px;
     box-shadow: 0 4px 0 var(--ink), 0 8px 18px rgba(0, 0, 0, 0.42);
   }
+  .mutator-pill {
+    padding: 2px 8px 2px 5px;
+    gap: 4px;
+    border-width: 2px;
+  }
+  .mutator-grok-tag { font-size: 8.5px; padding: 1px 5px; }
+  .mutator-badge { font-size: 11px; }
+  .mutator-title { font-size: 10.5px; }
+  .mutator-mul { font-size: 9.5px; padding: 0.5px 5px; }
+  .grok-api-btn {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    border-radius: 11px;
+  }
+  .grok-popover {
+    top: 40px;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .grok-pop-note { font-size: 10px; }
   .scope-center {
     width: 96px;
     height: 96px;
@@ -2233,6 +2459,15 @@ canvas {
 
 /* Mobile Portrait — narrow width (<= 640px) */
 @media (max-width: 640px) and (min-height: 511px) {
+  .toast {
+    top: 30%;
+    max-width: calc(100vw - 44px);
+    padding: 8px 16px;
+    border-radius: 18px;
+    font-size: 15.5px;
+    line-height: 1.3;
+    letter-spacing: 0.6px;
+  }
   .hud-top-left {
     top: calc(var(--safe-top) + 10px);
     left: calc(var(--safe-left) + 10px);
@@ -2267,22 +2502,52 @@ canvas {
   .cam-toggle-btn .key-hint { display: none; }
   .icon-btn { width: 36px; height: 36px; }
 
-  /* Put Stage/Wave pill + Boss Bar cleanly below top-left/right row in portrait */
+  /* Put Stage/Wave pill + Grok Mutator + Boss Bar cleanly below top-left/right row in portrait */
   .hud-top-center {
     top: calc(var(--safe-top) + 92px);
     width: min(350px, 90vw);
+    gap: 5px;
   }
   .powerup-bar {
     position: fixed;
-    top: calc(var(--safe-top) + 194px);
+    top: calc(var(--safe-top) + 220px);
     left: calc(var(--safe-left) + 10px);
     max-width: 200px;
   }
   .combo-badge {
     position: fixed;
-    top: calc(var(--safe-top) + 194px);
+    top: calc(var(--safe-top) + 220px);
     right: calc(var(--safe-right) + 12px);
     padding: 5px 11px 6px 9px;
+  }
+  .grok-api-btn {
+    height: 36px;
+    padding: 0 9px;
+    font-size: 11px;
+    border-radius: 11px;
+  }
+  .grok-popover {
+    top: 46px;
+    right: 0;
+    width: min(320px, calc(100vw - 24px));
+  }
+  .menu-screen {
+    padding:
+      calc(var(--safe-top) + 12px)
+      calc(var(--safe-right) + 12px)
+      calc(var(--safe-bottom) + 14px)
+      calc(var(--safe-left) + 12px);
+  }
+  .menu-badges,
+  .menu-top-actions {
+    gap: 5px;
+  }
+  .version-pill {
+    display: none;
+  }
+  .total-stars-pill {
+    padding: 4px 9px;
+    font-size: 11.5px;
   }
   .combo-text { font-size: 14px; }
   .boss-emblem { width: 42px; height: 42px; padding: 4px; }

@@ -48,6 +48,8 @@ export class Boss {
   private scene: THREE.Scene;
   private color: number;
   private speed: number;
+  private fireRateMul: number;
+  private enrageThreshold: number;
   private spreadHalf: number;
   private mortarCount: number;
 
@@ -60,7 +62,13 @@ export class Boss {
   private hitFlash = 0;
   private mortars: MortarTarget[] = [];
 
-  constructor(scene: THREE.Scene, assets: AssetManager, level: number, customName?: string) {
+  constructor(
+    scene: THREE.Scene,
+    assets: AssetManager,
+    level: number,
+    customName?: string,
+    mutatorOpts?: { enemySpeedMul?: number; enemyFireRateMul?: number; bossEnrageThreshold?: number },
+  ) {
     this.scene = scene;
     this.level = Math.max(0, Math.min(BOSS_CONFIGS.length - 1, level));
     const cfg = BOSS_CONFIGS[this.level];
@@ -73,7 +81,9 @@ export class Boss {
     this.hp = cfg.hp;
     this.name = customName ?? cfg.name;
     this.color = cfg.color;
-    this.speed = cfg.speed;
+    this.speed = cfg.speed * (mutatorOpts?.enemySpeedMul ?? 1);
+    this.fireRateMul = Math.max(0.5, mutatorOpts?.enemyFireRateMul ?? 1);
+    this.enrageThreshold = mutatorOpts?.bossEnrageThreshold ?? 0.58;
     this.spreadHalf = cfg.spreadHalf;
     this.mortarCount = cfg.mortarCount;
   }
@@ -120,15 +130,15 @@ export class Boss {
     };
     if (!this.alive) return res;
 
-    // --- 1. Phase transitions ---
+    // --- 1. Phase transitions (driven by Grok WaveMutator bossEnrageThreshold!) ---
     const hpRatio = this.hp / this.hpMax;
-    if (this.phase === 1 && hpRatio <= 0.58) {
+    if (this.phase === 1 && hpRatio <= this.enrageThreshold) {
       this.phase = 2;
       res.enteredPhase2 = true;
       this.summonTimer = 1.2; // quickly summon escort scouts on Phase 2!
       particles.ring(new THREE.Vector3(this.group.position.x, 0.2, this.group.position.z), 0xff2b5e, 6.5);
       audio.bossWarn();
-    } else if (this.phase === 2 && this.level >= 3 && hpRatio <= 0.28) {
+    } else if (this.phase === 2 && this.level >= 3 && hpRatio <= Math.min(0.28, this.enrageThreshold * 0.65)) {
       this.phase = 3;
       particles.ring(new THREE.Vector3(this.group.position.x, 0.2, this.group.position.z), 0xffd54a, 7.2);
       audio.bossWarn();
@@ -181,7 +191,7 @@ export class Boss {
     }
     this.syncTransforms();
 
-    const rateScale = this.phase === 3 ? 0.66 : this.phase === 2 ? 0.78 : 1.0;
+    const rateScale = (this.phase === 3 ? 0.66 : this.phase === 2 ? 0.78 : 1.0) / this.fireRateMul;
 
     // --- 4. Attack Pattern A: Spread Cannon Barrage ---
     this.barrageTimer -= dt;

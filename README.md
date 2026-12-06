@@ -1,6 +1,12 @@
-# 萌坦大战 · Tank Battle 3D (v2.0 Stylized Cartoon 3D Overhaul)
+# 萌坦大战 · Tank Battle 3D (v2.1 Stylized Cartoon 3D + Grok Tactics)
 
 A modern stylized cartoon 3D tank battle game built with **Three.js + Vite + TypeScript + Blender glTF/GLB assets**, designed for both mobile touch (Android APK via **Capacitor**) and desktop keyboard + mouse play.
+
+## What's New in v2.1
+
+- **Grok Tactical Wave Mutators & Optional Live Battle Radio (`src/game/GrokTactics.ts`)**: Authored with **Grok (Expert)** ([session](https://grok.com/c/221acaf7-e2c8-4df0-b606-69d74bc8c15d)) as a zero-dependency strict TypeScript module:
+  - **Dynamic Wave Mutators**: Each stage/wave activates a tactical mutator badge in the Battle HUD (`🌿 草原伏击`, `🏜️ 沙尘暴`, `❄️ 寒霜突袭`, `🌋 铁壁堡垒`, `💀 Boss超载`, etc.) scaling enemy speed, enemy/boss fire rate, score multipliers, power-up drop bonuses, and Boss Phase 2 enrage thresholds.
+  - **Offline-First Tactical Radio + Opt-In xAI Grok API**: Delivers punchy bilingual battle callouts on stage start, wave mutators, barrel chain explosions, combo streaks, Boss Phase 2, 1P toggle, and victory. Works 100% offline with built-in tactical lines by default, and includes a top-bar **`⚡ Grok API`** popover so players can optionally enter their own xAI API key (stored locally in `localStorage['tank3d_xai_api_key']`, zero hardcoded keys) for live `grok-3-mini` radio callouts with silent offline fallback.
 
 ## What's New in v2.0
 
@@ -78,6 +84,7 @@ src/
   ui/icons.ts        # custom cartoon SVG icon set
   game/
     Game.ts          # game orchestrator, combat loop, interactive cover & stage progression
+    GrokTactics.ts   # Grok-authored wave mutators & offline-first / optional xAI Grok API radio
     UIContract.ts    # typed state/callback contract between 3D engine and HUD
     AssetManager.ts  # GLTFLoader + texture preloader & cache
     AssetFactory.ts  # stylized cartoon fallback meshes
@@ -99,7 +106,9 @@ capacitor.config.ts  # Capacitor Android packaging config
 
 ## 中文简介
 
-**萌坦大战 v2.0（Tank Battle 3D）** 是一款基于 **Three.js + Vite + TypeScript + Blender GLB 美术管线** 打造的现代风格化卡通 3D 坦克对战游戏，支持桌面端键鼠与移动端双摇杆触屏操作，并可通过 **Capacitor** 直接打包为离线可玩的 Android APK。
+**萌坦大战 v2.1（Tank Battle 3D）** 是一款基于 **Three.js + Vite + TypeScript + Blender GLB 美术管线** 打造的现代风格化卡通 3D 坦克对战游戏，支持桌面端键鼠与移动端双摇杆触屏操作，并可通过 **Capacitor** 直接打包为离线可玩的 Android APK。
+
+- **Grok 战术波次词缀与实时电台（v2.1 新增）**：集成与 Grok (Expert) 协作编写的 `src/game/GrokTactics.ts` 模块，每关每波自动启用战术词缀（影响敌军移速、射速、得分倍率、掉落率与 Boss 狂暴阈值），并提供离线战术语音播报；玩家亦可在标题栏 `⚡ Grok API` 面板中自选填入个人 xAI API Key（仅存于浏览器本地 `localStorage`，无硬编码密钥）启用 `grok-3-mini` 实时战地播报。
 
 - **风格化卡通 3D 全面升级**：23 个 Blender 制作的高细节卡通 `.glb` 3D 模型（含炮塔独立瞄准、炮管后坐力、履带滚动动画与 4 套无缝地貌贴图），搭配柔和阴影与卡通边缘光渲染。
 - **第一人称 / 第三人称自由切换（1P / 3P）**：点击右上角 `1P/3P` 按钮或按 `V` 键，随时切入坦克炮手第一人称瞄准镜视角体验沉浸式炮击对战。

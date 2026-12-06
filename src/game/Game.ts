@@ -7,9 +7,17 @@ import {
   ScreenState,
   StageMeta,
   StageResult,
+  ToastTone,
   UICallbacks,
   UpgradeId,
 } from './UIContract';
+import {
+  CalloutContext,
+  GrokTacticalRadio,
+  TacticalEvent,
+  WaveMutator,
+  getWaveMutator,
+} from './GrokTactics';
 import { AssetManager } from './AssetManager';
 import { Player, PLAYER_RADIUS } from './Player';
 import { Enemy, EnemyArchetype } from './Enemy';
@@ -34,6 +42,7 @@ import {
 import { angleDelta, rand } from './util';
 
 const STORAGE_KEY = 'tank_battle_3d_v2_progress';
+const GROK_API_STORAGE_KEY = 'tank3d_xai_api_key';
 const COMBO_WINDOW = 5.0;
 
 const BIOME_DUST_TINT: Record<BiomeId, number> = {
@@ -58,6 +67,9 @@ export class Game {
 
   readonly assets = new AssetManager();
   private audio = new AudioEngine();
+  private radio = new GrokTacticalRadio();
+  private currentMutator: WaveMutator = getWaveMutator(0, 1);
+  private grokApiEnabled = false;
   private particles: Particles;
   private floaters: FloatingTextManager;
   private bullets: BulletManager;
@@ -118,6 +130,7 @@ export class Game {
     this.pickups = new PickupManager(this.scene, this.assets);
 
     this.loadProgress();
+    this.grokApiEnabled = this.readHasGrokApiKey();
 
     const callbacks: UICallbacks = {
       onStartStage: (idx) => this.startStage(idx),
@@ -129,6 +142,7 @@ export class Game {
       onContinueNext: () => this.continueAfterUpgrade(),
       onRetryStage: () => this.retryStage(),
       onBackToMenu: () => this.returnToMenu(),
+      onSetGrokApiKey: (key) => this.setGrokApiKey(key),
     };
 
     this.hud = new HUD(root, callbacks);
@@ -193,6 +207,47 @@ export class Game {
     }
   }
 
+  private readHasGrokApiKey(): boolean {
+    try {
+      const v = localStorage.getItem(GROK_API_STORAGE_KEY);
+      return !!v && v.trim().length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private setGrokApiKey(key: string) {
+    const trimmed = key.trim();
+    try {
+      if (trimmed.length > 0) {
+        localStorage.setItem(GROK_API_STORAGE_KEY, trimmed);
+        this.grokApiEnabled = true;
+      } else {
+        localStorage.removeItem(GROK_API_STORAGE_KEY);
+        this.grokApiEnabled = false;
+      }
+    } catch {
+      this.grokApiEnabled = false;
+    }
+    this.syncHUD();
+  }
+
+  private emitRadio(event: TacticalEvent, tone: ToastTone = 'info', extra?: Partial<CalloutContext>) {
+    const ctx: CalloutContext = {
+      stageIndex: this.levelIndex,
+      wave: this.waveIndex + 1,
+      biome: LEVELS[this.levelIndex]?.biome,
+      mutator: this.currentMutator,
+      combo: this.combo,
+      ...extra,
+    };
+    void this.radio.getCallout(event, ctx).then((line) => {
+      if (!line) return;
+      if (event !== 'victory' && this.screen === 'menu') return;
+      this.hud.toast(line, tone);
+    });
+  }
+
   // ------------------------------------------------------------------ UI Actions
   private previewStage(stageIndex: number) {
     if (!this.ready || this.screen !== 'menu') return;
@@ -200,6 +255,7 @@ export class Game {
     if (clamped === this.previewIndex && this.env) return;
     this.previewIndex = clamped;
     this.levelIndex = clamped;
+    this.currentMutator = getWaveMutator(clamped, 1);
     this.mountEnvironment(clamped);
     this.player.resetForStage(new THREE.Vector3(0, 0, 0), true);
     this.syncHUD();
@@ -236,7 +292,11 @@ export class Game {
     if (!this.ready) return;
     this.audio.resume();
     const mode = this.player.toggleCameraMode();
-    this.hud.toast(mode === '1p' ? '第一人称炮手视角 (1P)' : '第三人称战术视角 (3P)', 'info');
+    if (mode === '1p') {
+      this.emitRadio('firstPersonOn', 'info');
+    } else {
+      this.hud.toast('第三人称战术视角 (3P)', 'info');
+    }
     this.syncHUD();
   }
 
@@ -302,6 +362,7 @@ export class Game {
     this.player.resetForStage(new THREE.Vector3(0, 0, 2.5), fullPlayerReset);
 
     this.waveIndex = 0;
+    this.currentMutator = getWaveMutator(index, 1);
     this.boss = null;
     this.spawnsPending = false;
     this.combo = 0;
@@ -314,7 +375,7 @@ export class Game {
 
     this.screen = 'intro';
     this.introTimer = 1.35;
-    this.hud.toast(`第 ${index + 1} 关 · ${cfg.name}`, 'info');
+    this.emitRadio('stageStart', 'info', { stageIndex: index, wave: 1, biome: cfg.biome, mutator: this.currentMutator });
     this.audio.levelUp();
     this.syncHUD();
   }
@@ -332,8 +393,13 @@ export class Game {
   private spawnWave() {
     const cfg = LEVELS[this.levelIndex];
     const def = cfg.waves[this.waveIndex];
+    this.currentMutator = getWaveMutator(this.levelIndex, this.waveIndex + 1);
     this.spawnsPending = false;
-    this.hud.toast(`第 ${this.waveIndex + 1}/${cfg.waves.length} 波敌人来袭!`, 'warn');
+    this.emitRadio('waveMutator', 'warn', {
+      stageIndex: this.levelIndex,
+      wave: this.waveIndex + 1,
+      mutator: this.currentMutator,
+    });
 
     for (let i = 0; i < def.scouts; i++) this.spawnEnemy('scout', cfg.hpScale);
     for (let i = 0; i < def.heavies; i++) this.spawnEnemy('heavy', cfg.hpScale);
@@ -364,7 +430,14 @@ export class Game {
   }
 
   private spawnEnemy(kind: EnemyArchetype, hpScale: number, posOverride?: THREE.Vector3) {
-    const e = new Enemy(this.scene, this.assets, kind, hpScale);
+    const e = new Enemy(
+      this.scene,
+      this.assets,
+      kind,
+      hpScale,
+      this.currentMutator.enemySpeedMul,
+      this.currentMutator.enemyFireRateMul,
+    );
     const pos = posOverride ?? this.findSafeSpawnPos(12);
     e.spawnAt(pos);
     this.particles.ring(new THREE.Vector3(pos.x, 0.1, pos.z), 0xff8030, 2.2);
@@ -373,8 +446,13 @@ export class Game {
 
   private spawnBoss() {
     const cfg = LEVELS[this.levelIndex];
+    this.currentMutator = getWaveMutator(this.levelIndex, cfg.waves.length + 1);
     this.spawnsPending = false;
-    this.boss = new Boss(this.scene, this.assets, cfg.bossLevel, cfg.bossName);
+    this.boss = new Boss(this.scene, this.assets, cfg.bossLevel, cfg.bossName, {
+      enemySpeedMul: this.currentMutator.enemySpeedMul,
+      enemyFireRateMul: this.currentMutator.enemyFireRateMul,
+      bossEnrageThreshold: this.currentMutator.bossEnrageThreshold,
+    });
     const bossPos = new THREE.Vector3(0, 0, -PLAY_BOUNDS * 0.66);
     this.boss.spawnAt(bossPos);
     this.particles.ring(new THREE.Vector3(bossPos.x, 0.15, bossPos.z), 0xff2e44, 6.0);
@@ -412,6 +490,9 @@ export class Game {
     this.audio.levelUp();
     this.screen = isFinal ? 'victory' : 'upgrade';
     this.pickedUpgrade = null;
+    if (isFinal) {
+      this.emitRadio('victory', 'combo');
+    }
     this.syncHUD();
   }
 
@@ -629,7 +710,7 @@ export class Game {
       }
 
       if (bRes.enteredPhase2) {
-        this.hud.toast('⚠ BOSS 进入狂暴二阶段!', 'boss');
+        this.emitRadio('bossPhase2', 'boss');
         this.player.addShake(0.5);
       }
 
@@ -863,23 +944,23 @@ export class Game {
 
     this.env.removeObstacle(obs);
     if (res.exploded) {
-      this.detonateBarrel(pos, fromPlayer);
+      this.detonateBarrel(pos, fromPlayer, false);
     } else if (obs.kind === 'crate_wood') {
       this.particles.debris(pos, 0xc48b47, 11);
       this.audio.crateBreak();
-      if (fromPlayer) this.score += 30;
-      if (Math.random() < 0.78) {
+      if (fromPlayer) this.score += Math.round(30 * this.currentMutator.scoreMul);
+      if (Math.random() < Math.min(0.96, 0.75 + this.currentMutator.dropBonus)) {
         const dropType = this.player.hp < this.player.hpMax * 0.58 && Math.random() < 0.55 ? 'heal' : undefined;
         this.pickups.spawn(pos, dropType);
       }
     } else {
       this.particles.debris(pos, 0xd8bd86, 9);
       this.audio.crateBreak();
-      if (Math.random() < 0.38) this.pickups.spawn(pos);
+      if (Math.random() < Math.min(0.85, 0.36 + this.currentMutator.dropBonus)) this.pickups.spawn(pos);
     }
   }
 
-  private detonateBarrel(pos: THREE.Vector3, fromPlayer: boolean) {
+  private detonateBarrel(pos: THREE.Vector3, fromPlayer: boolean, isChain = false) {
     this.particles.explosion(pos, 0xff4520, 2.15);
     this.particles.ring(new THREE.Vector3(pos.x, 0.1, pos.z), 0xffd54a, 6.2);
     this.floaters.spawn(new THREE.Vector3(pos.x, 2.0, pos.z), 'BOOM!', true, '#ff7b28');
@@ -887,6 +968,9 @@ export class Game {
     this.player.addShake(0.55);
     this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
     if (fromPlayer) this.hud.flashHitMarker(true, false);
+    if (isChain) {
+      this.emitRadio('barrelChain', 'combo');
+    }
 
     // Massive AoE blast against enemies, boss, and chain-reaction barrels!
     this.applyAoEBlast(pos, 6.6, 105, true);
@@ -934,8 +1018,9 @@ export class Game {
         if (obs.explosive && staggeredChain) {
           // Staggered boom-boom-BOOM chain reaction!
           this.schedule(() => {
-            if (this.screen === 'playing' && obs.alive) {
-              this.hitObstacle(obs, dmg, true);
+            if (this.screen === 'playing' && obs.alive && this.env) {
+              this.env.removeObstacle(obs);
+              this.detonateBarrel(new THREE.Vector3(obs.x, 0.75, obs.z), true, true);
             }
           }, 115);
         } else {
@@ -952,14 +1037,18 @@ export class Game {
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
 
     const mult = 1 + Math.min(3.0, (this.combo - 1) * 0.25);
-    const gainedScore = Math.round(baseScore * mult);
+    const gainedScore = Math.round(baseScore * mult * this.currentMutator.scoreMul);
     this.score += gainedScore;
     this.coins += baseCoins;
     this.stageCoinsEarned += baseCoins;
 
     if (this.combo >= 2) {
       this.audio.combo(this.combo);
-      this.hud.toast(`${this.combo} 连击! x${mult.toFixed(2)}`, 'combo');
+      if (this.combo === 3 || this.combo >= 5) {
+        this.emitRadio('comboStreak', 'combo', { combo: this.combo });
+      } else {
+        this.hud.toast(`${this.combo} 连击! x${mult.toFixed(2)}`, 'combo');
+      }
       this.floaters.spawn(new THREE.Vector3(pos.x, 2.3, pos.z), `${this.combo}x COMBO!`, true, '#ffe14d');
     }
   }
@@ -975,8 +1064,8 @@ export class Game {
     const idx = this.enemies.indexOf(e);
     if (idx >= 0) this.enemies.splice(idx, 1);
 
-    // Chance to drop a glowing 3D power-up on enemy destruction!
-    const dropChance = e.kind === 'heavy' ? 0.55 : 0.26;
+    // Chance to drop a glowing 3D power-up on enemy destruction (boosted by Grok WaveMutator dropBonus!)
+    const dropChance = Math.min(0.95, (e.kind === 'heavy' ? 0.52 : 0.24) + this.currentMutator.dropBonus);
     if (Math.random() < dropChance) {
       const type = this.player.hp < this.player.hpMax * 0.5 && Math.random() < 0.55 ? 'heal' : undefined;
       this.pickups.spawn(pos, type);
@@ -1098,6 +1187,14 @@ export class Game {
       upgrades: this.screen === 'upgrade' ? this.player.getUpgradeOptions() : undefined,
       pickedUpgrade: this.pickedUpgrade,
       stageResult: this.stageResult,
+      mutator: {
+        badge: this.currentMutator.badge,
+        titleZh: this.currentMutator.titleZh,
+        titleEn: this.currentMutator.titleEn,
+        descriptionZh: this.currentMutator.descriptionZh,
+        scoreMul: Math.round(this.currentMutator.scoreMul * 100) / 100,
+      },
+      grokApiEnabled: this.grokApiEnabled,
     };
     this.hud.sync(state);
   }
